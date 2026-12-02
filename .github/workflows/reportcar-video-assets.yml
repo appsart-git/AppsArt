@@ -7,6 +7,7 @@
 #   tarea = "voz todo <voice_id> [s4 s7 ...]"   -> todas las locuciones + duraciones.json
 #   tarea = "fotos [ford-ka ...]"              -> fotos de los 4 lados de cada auto
 #   tarea = "musica [phonk trap rock]"        -> temas instrumentales con Eleven Music
+#   tarea = "voz libre <voice_id> <base64>"   -> locuciones de otro video (guion [{id,text}] en base64) en audio/libre/
 name: "ReportCar video: voz y fotos"
 on:
   workflow_dispatch:

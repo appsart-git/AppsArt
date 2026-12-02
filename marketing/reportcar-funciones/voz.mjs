@@ -58,4 +58,17 @@ if(modo === 'buscar'){
   }
   dj._voz = voz; fs.writeFileSync('audio/duraciones.json', JSON.stringify(dj, null, 1));
   console.log('listo: correr node render.mjs');
-} else console.log('modos: buscar | candidatas <ids> | todo <voice_id> [escenas]');
+} else if(modo === 'libre'){
+  // node voz.mjs libre <voice_id> <base64 de [{id,text}]> -> audio/libre/<id>.mp3 + audio/libre/duraciones.json
+  // Para videos de otros proyectos: el guion viaja en el input del workflow y no queda en el repo.
+  const [voz, b64] = args;
+  const lista = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
+  fs.mkdirSync('audio/libre', { recursive: true });
+  const dj = {};
+  for(const [k, s] of lista.entries()){
+    const prev = lista[k - 1] && paraVoz(lista[k - 1].text), next = lista[k + 1] && paraVoz(lista[k + 1].text);
+    const f = `audio/libre/${s.id}.mp3`; await tts(voz, paraVoz(s.text), f, prev, next);
+    dj[s.id] = +dur(f).toFixed(3); console.log(s.id, dj[s.id], 's');
+  }
+  fs.writeFileSync('audio/libre/duraciones.json', JSON.stringify(dj, null, 1));
+} else console.log('modos: buscar | candidatas <ids> | todo <voice_id> [escenas] | libre <voice_id> <base64>');
