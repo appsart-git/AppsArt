@@ -91,6 +91,19 @@
       "port": 8903
     },
     {
+      "name": "alberdi-pallets",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        ".claude/serve-static.ps1",
+        "alberdi-pallets-src",
+        "8905"
+      ],
+      "port": 8905
+    },
+    {
       "name": "reportcar-prospector",
       "runtimeExecutable": "powershell",
       "runtimeArgs": [

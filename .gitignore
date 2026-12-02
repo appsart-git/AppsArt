@@ -18,3 +18,6 @@ reportcar-prospector/**/.env
 reportcar-prospector/**/*service-account*.json
 reportcar-prospector/node_modules/
 reportcar-prospector/bun.lock*
+
+# Control de pallets: la planilla de calidad tiene nombres del personal (no subir)
+alberdi-pallets-src/*.xls*

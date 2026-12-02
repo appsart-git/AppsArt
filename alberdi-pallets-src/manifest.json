@@ -1,0 +1,15 @@
+{
+  "name": "Control de Pallets · Calidad — Alberdi",
+  "short_name": "Pallets",
+  "description": "Control de pallets clasificados: carga, registros y panel de efectividad",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14171A",
+  "theme_color": "#14171A",
+  "lang": "es-AR",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

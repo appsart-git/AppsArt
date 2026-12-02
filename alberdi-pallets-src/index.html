@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Control de Pallets · Calidad - Alberdi</title>
+<meta name="theme-color" content="#14171A">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pallets">
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#14171A; --surface:#1D2126; --surface-2:#262B32; --border:#2E343C;
+    --text:#ECEDEF; --text-muted:#8B92A0; --text-faint:#5C6470;
+    --brand:#898A8D; --accent:#46B3C8; --accent-ink:#04191E; --accent-soft:rgba(70,179,200,.16);
+    --green:#4C9A62; --red:#E15252; --amber:#E8A33D; --blue:#5B8DEF;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  html{-webkit-text-size-adjust:100%;}
+  body{background:var(--bg); color:var(--text); font-family:var(--font); -webkit-font-smoothing:antialiased; min-height:100vh;
+    overscroll-behavior-y:none; -webkit-tap-highlight-color:transparent;}
+  button,input,select,textarea{font-family:inherit;}
+  ::placeholder{color:var(--text-faint);}
+  .hidden{display:none !important;}
+
+  .topbar{position:sticky; top:0; z-index:20; background:var(--surface); border-bottom:1px solid var(--border); padding:calc(12px + env(safe-area-inset-top)) 14px 10px;}
+  .topbar-inner{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;}
+  .brand-logo .marca-sub{display:block; font-size:10.5px; font-weight:500; color:var(--brand); letter-spacing:.02em; margin:0 0 1px 2px;}
+  .brand-logo .marca-main{font-size:21px; font-weight:800; color:var(--text); letter-spacing:-0.01em;}
+  .brand-logo .marca-main .dot{display:inline-block; width:5px; height:5px; border-radius:50%; background:var(--accent); margin-left:3px; vertical-align:top; margin-top:3px;}
+  .brand-logo small{display:block; font-size:11px; font-weight:500; color:var(--text-muted); margin-top:2px;}
+  .top-right{display:flex; align-items:center; gap:10px;}
+  .conn-dot{width:9px; height:9px; border-radius:50%; background:var(--text-faint); flex:none;}
+  .conn-dot.ok{background:var(--green);} .conn-dot.off{background:var(--red);} .conn-dot.demo{background:var(--amber);}
+  .link-btn{background:none; border:none; color:var(--text-muted); font-size:12.5px; text-decoration:underline; cursor:pointer; padding:0;}
+
+  .view-tabs{display:flex; gap:8px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none;}
+  .view-tabs::-webkit-scrollbar{display:none;}
+  .tab-chip{flex:none; padding:9px 16px; border-radius:20px; border:1px solid var(--border); background:var(--surface); color:var(--text-muted); font-size:13.5px; font-weight:700; cursor:pointer; white-space:nowrap;}
+  .tab-chip.active{background:var(--accent); border-color:var(--accent); color:var(--accent-ink);}
+
+  main{max-width:1280px; margin:0 auto; padding:0 14px 30px;}
+  @media (min-width:900px){ main{padding:0 24px 30px;} }
+
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px;}
+  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;}
+  .section-title{font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; color:var(--text-muted); margin:20px 2px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px;}
+  .section-title .aside{font-weight:600; text-transform:none; letter-spacing:0; font-size:12px;}
+  .muted{color:var(--text-muted); font-size:13px; line-height:1.5;}
+  .muted b{color:var(--text);}
+
+  .field{display:flex; flex-direction:column; gap:5px; flex:1; min-width:120px;}
+  .field.sm{flex:0 1 110px; min-width:90px;}
+  .field label{font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.02em;}
+  .field label .req{color:var(--accent);}
+  .field input, .field select, .field textarea{padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:14px; width:100%;}
+  .field textarea{resize:vertical; min-height:42px;}
+  .field input:focus, .field select:focus, .field textarea:focus{outline:2px solid var(--accent); outline-offset:0;}
+  .field.invalid input, .field.invalid select{border-color:var(--red);}
+
+  .chips{display:flex; gap:7px; flex-wrap:wrap;}
+  .chips button{padding:8px 14px; border-radius:20px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:13.5px; font-weight:700; cursor:pointer; min-width:42px;}
+  .chips button.active{background:var(--accent); border-color:var(--accent); color:var(--accent-ink);}
+  .chips button.bad.active{background:var(--red); border-color:var(--red); color:#fff;}
+  .chips button.warn.active{background:var(--amber); border-color:var(--amber); color:#1A1305;}
+  .chips button.good.active{background:var(--green); border-color:var(--green); color:#fff;}
+  .chip-field{display:flex; flex-direction:column; gap:6px; margin-bottom:12px;}
+  .chip-field > label{font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.02em;}
+
+  .btn-primary{background:var(--accent); color:var(--accent-ink); border:none; border-radius:11px; padding:11px 18px; font-size:14px; font-weight:800; cursor:pointer;}
+  .btn-ghost{background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:11px; padding:10px 16px; font-size:13.5px; font-weight:700; cursor:pointer;}
+  .btn-danger{background:transparent; color:var(--red); border:1px solid var(--red); border-radius:11px; padding:10px 16px; font-size:13.5px; font-weight:700; cursor:pointer;}
+  .btn-ghost.sm, .btn-danger.sm{padding:6px 11px; font-size:12px; border-radius:8px;}
+  button:disabled{opacity:.45; cursor:default;}
+
+  /* ---------- Carga ---------- */
+  .carga-layout{display:grid; grid-template-columns:1fr; gap:0 22px;}
+  @media (min-width:960px){ .carga-layout{grid-template-columns:minmax(360px,440px) 1fr; align-items:start;} }
+  .edit-banner{background:var(--accent-soft); border:1px solid var(--accent); color:var(--text); border-radius:12px; padding:10px 14px; margin-top:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:13px; font-weight:700;}
+  .ctl-grid{display:grid; grid-template-columns:1fr; gap:0 18px;}
+  @media (min-width:640px){ .ctl-grid{grid-template-columns:1fr 1fr;} }
+  .def-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:8px;}
+  @media (min-width:640px){ .def-grid{grid-template-columns:repeat(3,1fr);} }
+  @media (min-width:1200px){ .def-grid{grid-template-columns:repeat(4,1fr);} }
+  .def-btn{display:flex; align-items:center; gap:6px; background:var(--surface-2); border:1px solid var(--border); border-radius:11px; padding:10px 8px 10px 11px; cursor:pointer; text-align:left; color:var(--text); min-height:48px;}
+  .def-btn:active{border-color:var(--accent);}
+  .def-btn .dn{flex:1; font-size:12.5px; font-weight:700; line-height:1.2;}
+  .def-btn .dc{flex:none; min-width:26px; text-align:center; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:4px 6px; font-size:14px; font-weight:800; color:var(--text-muted);}
+  .def-btn.on{border-color:var(--accent);}
+  .def-btn.on .dc{background:var(--accent); border-color:var(--accent); color:var(--accent-ink);}
+  .def-btn .dm{flex:none; width:26px; height:26px; border-radius:7px; border:1px solid var(--border); background:var(--surface); color:var(--text-muted); font-size:15px; font-weight:800; cursor:pointer; line-height:1; padding:0;}
+  .save-bar{position:sticky; bottom:0; z-index:15; background:linear-gradient(to top, var(--bg) 70%, transparent); padding:14px 0 calc(10px + env(safe-area-inset-bottom)); margin-top:14px;}
+  .save-bar .inner{display:flex; gap:10px; align-items:center;}
+  .save-bar .resumen{flex:1; font-size:13px; font-weight:700; color:var(--text-muted);}
+  .save-bar .resumen.ok{color:var(--green);} .save-bar .resumen.hall{color:var(--amber);}
+  .save-bar .btn-primary{padding:14px 26px; font-size:15px;}
+
+  /* ---------- Tablas ---------- */
+  .tbl-wrap{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+  table.tbl{width:100%; border-collapse:collapse; font-size:12.5px;}
+  .tbl th, .tbl td{padding:8px 9px; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap;}
+  .tbl th{color:var(--text-muted); font-size:10.5px; text-transform:uppercase; letter-spacing:.02em; font-weight:700; position:sticky; top:0; background:var(--surface);}
+  .tbl td.n, .tbl th.n{text-align:right;}
+  .tbl td.wrap{white-space:normal; min-width:160px;}
+  .tbl tr:hover td{background:rgba(255,255,255,.02);}
+  .tag{display:inline-block; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:20px; margin:1px 2px 1px 0;}
+  .tag.ok{background:rgba(76,154,98,.18); color:var(--green);}
+  .tag.bad{background:rgba(225,82,82,.16); color:var(--red);}
+  .tag.warn{background:rgba(232,163,61,.16); color:var(--amber);}
+  .tag.info{background:var(--accent-soft); color:var(--accent);}
+  .bar-cell{display:flex; align-items:center; gap:6px; justify-content:flex-end;}
+  .bar-cell i{display:block; height:6px; border-radius:3px; background:var(--amber); max-width:60px;}
+  .delta-up{color:var(--amber); font-weight:800;} .delta-down{color:var(--text-muted);}
+
+  /* ---------- Panel ---------- */
+  .kpi-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:12px 0;}
+  @media (min-width:640px){ .kpi-grid{grid-template-columns:repeat(4,1fr);} }
+  .kpi-card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:13px 14px 11px;}
+  .kpi-card .v{font-size:23px; font-weight:800; line-height:1.15;}
+  .kpi-card .l{font-size:11.5px; color:var(--text-muted); margin-top:4px; font-weight:700;}
+  .kpi-card .s{font-size:11px; color:var(--text-faint); margin-top:3px;}
+  .kpi-card.accent .v{color:var(--accent);} .kpi-card.warn .v{color:var(--amber);} .kpi-card.good .v{color:var(--green);} .kpi-card.bad .v{color:var(--red);}
+  .chart-grid{display:grid; grid-template-columns:1fr; gap:14px; margin:6px 0 10px;}
+  @media (min-width:960px){ .chart-grid{grid-template-columns:repeat(2,1fr);} .chart-card.wide{grid-column:1 / -1;} }
+  .chart-card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px; min-width:0;}
+  .chart-card h3{margin:0 0 3px; font-size:13.5px; font-weight:800;}
+  .chart-card .hint{font-size:11.5px; color:var(--text-muted); margin:0 0 10px;}
+  .chart-box{position:relative; height:260px;}
+  .chart-box.tall{height:340px;}
+  .filters .field{min-width:130px;}
+  .explain{font-size:12.5px; color:var(--text-muted); line-height:1.55;}
+  .explain b{color:var(--text);}
+  .matrix td.c0{color:var(--text-faint);}
+  .matrix td.hot{color:var(--accent); font-weight:800;}
+
+  /* ---------- Datos ---------- */
+  .progress-wrap{background:var(--surface-2); border-radius:8px; height:8px; overflow:hidden; margin-top:10px;}
+  .progress-bar{height:100%; background:var(--accent); width:0%; transition:width .15s;}
+  .stat-list{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px; margin-top:10px;}
+  .stat-list div{background:var(--surface-2); border-radius:10px; padding:9px 11px; font-size:12px; color:var(--text-muted);}
+  .stat-list b{display:block; font-size:16px; color:var(--text);}
+  .datos-grid{display:grid; grid-template-columns:1fr; gap:14px;}
+  @media (min-width:960px){ .datos-grid{grid-template-columns:1fr 1fr;} }
+  .datos-grid .card h3{margin:0 0 6px; font-size:15px;}
+  .lists-grid{display:grid; grid-template-columns:1fr; gap:10px;}
+  @media (min-width:700px){ .lists-grid{grid-template-columns:1fr 1fr 1fr;} }
+  .lists-grid textarea{min-height:160px; font-size:13px;}
+
+  /* ---------- Login ---------- */
+  #loginGate{position:fixed; inset:0; z-index:100; background:var(--bg); display:flex; align-items:center; justify-content:center; padding:20px;}
+  .login-card{width:100%; max-width:370px;}
+  .login-card .brand-logo{text-align:center; margin-bottom:22px;}
+  .login-card .marca-main{font-size:26px;}
+  .role-pick{display:flex; flex-direction:column; gap:10px;}
+  .role-btn{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; text-align:left; cursor:pointer; color:var(--text);}
+  .role-btn .rt{font-size:14.5px; font-weight:800;}
+  .role-btn .rd{font-size:12px; color:var(--text-muted); margin-top:3px;}
+  .login-error{color:var(--red); font-size:12.5px; margin-top:8px; min-height:16px;}
+  .demo-note{margin-top:16px; font-size:12px; color:var(--amber); text-align:center;}
+
+  .toast{position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:var(--surface-2); border:1px solid var(--border); color:var(--text); padding:10px 18px; border-radius:20px; font-size:13px; font-weight:700; z-index:60; opacity:0; pointer-events:none; transition:opacity .2s; max-width:90vw; text-align:center;}
+  .toast.show{opacity:1;}
+  .toast.err{border-color:var(--red); color:var(--red);}
+  .confirm-bg{position:fixed; inset:0; z-index:90; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:20px;}
+  .confirm-box{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; max-width:440px; width:100%;}
+  .confirm-box p{margin:0 0 18px; font-size:14.5px; line-height:1.5; white-space:pre-line;}
+
+  .app-footer{display:flex; flex-direction:column; align-items:center; gap:6px; padding:22px 14px calc(22px + env(safe-area-inset-bottom)); opacity:.85;}
+  .app-footer span{font-size:12px; color:var(--text-muted);}
+  .app-footer img{height:32px; width:auto;}
+
+  @media (min-width:700px) and (pointer:coarse){
+    .tab-chip{font-size:15.5px; padding:11px 20px;}
+    .chips button{font-size:15.5px; padding:11px 17px;}
+    .field input, .field select{font-size:16px; padding:13px 13px;}
+    .def-btn{min-height:58px;} .def-btn .dn{font-size:14.5px;} .def-btn .dc{font-size:16px; min-width:32px;}
+    .def-btn .dm{width:34px; height:34px;}
+  }
+  @media print{ .topbar, .save-bar, .app-footer, .filters, #loginGate{display:none !important;} body{background:#fff; color:#000;} }
+</style>
+</head>
+<body>
+
+<div id="loginGate">
+  <div class="login-card">
+    <div class="brand-logo">
+      <span class="marca-sub">cerámica · calidad</span>
+      <div class="marca-main">Control de Pallets<span class="dot"></span></div>
+      <small>Alberdi · auditoría de pallets clasificados</small>
+    </div>
+    <div class="role-pick" id="rolePick">
+      <button class="role-btn" data-role="operador">
+        <div class="rt">🖐 Operador</div>
+        <div class="rd">Carga de controles, registros, panel y datos — con PIN</div>
+      </button>
+      <button class="role-btn" data-role="panel">
+        <div class="rt">📊 Solo Panel</div>
+        <div class="rd">Ver estadísticas y gráficos — sin clave</div>
+      </button>
+    </div>
+    <div id="pinForm" class="hidden">
+      <div class="field"><label>PIN de operador</label><input type="password" id="pinInput" inputmode="numeric" placeholder="····" autocomplete="off"></div>
+      <div class="login-error" id="loginError"></div>
+      <div class="row" style="margin-top:8px;"><button class="btn-primary" id="btnLogin">Ingresar</button></div>
+      <button class="link-btn" id="btnLoginBack" style="margin-top:12px;">‹ Elegir otro acceso</button>
+    </div>
+    <div class="demo-note hidden" id="demoNote">Modo demostración: datos de ejemplo, no se guarda nada en la base real. Cualquier PIN entra.</div>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-logo">
+      <span class="marca-sub">cerámica · calidad</span>
+      <span class="marca-main">Control de Pallets<i class="dot"></i></span>
+      <small id="topSub">Alberdi · auditoría de pallets clasificados</small>
+    </div>
+    <div class="top-right">
+      <div class="conn-dot" id="connDot" title="Conexión"></div>
+      <button class="link-btn" id="btnLogout">Salir</button>
+    </div>
+  </div>
+  <nav class="view-tabs" id="viewTabs">
+    <button class="tab-chip" data-view="carga">🖐 Carga</button>
+    <button class="tab-chip" data-view="registros">📋 Registros</button>
+    <button class="tab-chip" data-view="panel">📊 Panel</button>
+    <button class="tab-chip" data-view="datos">🗄 Datos</button>
+  </nav>
+</header>
+
+<main>
+<!-- ===================== CARGA ===================== -->
+<section id="viewCarga" class="hidden">
+  <div id="editBanner" class="edit-banner hidden">
+    <span id="editBannerTxt">Editando un control</span>
+    <button class="btn-ghost sm" id="btnCancelEdit">Cancelar edición</button>
+  </div>
+  <div class="carga-layout">
+    <div>
+      <div class="section-title">Datos del pallet</div>
+      <div class="card">
+        <div class="row" style="margin-bottom:12px;">
+          <div class="field"><label>Fecha <span class="req">*</span></label><input type="date" id="fFecha"></div>
+          <div class="field sm"><label>Hora <span class="req">*</span></label><select id="fHora"></select></div>
+          <div class="field sm"><label>Cantidad</label><input type="number" id="fCantidad" min="1" step="1" value="1"></div>
+        </div>
+        <div class="chip-field"><label>Línea <span style="color:var(--accent)">*</span></label><div class="chips" id="fLinea"></div></div>
+        <div class="chip-field"><label>Turno</label><div class="chips" id="fTurno"></div></div>
+        <div class="row" style="margin-bottom:12px;">
+          <div class="field" style="min-width:180px;"><label>Producto <span class="req">*</span></label><input id="fProducto" list="dlProductos" autocomplete="off" placeholder="Ej: Peca.Eco"></div>
+          <div class="field sm" style="flex-basis:130px;"><label>Formato</label><select id="fFormato"></select></div>
+        </div>
+        <div class="chip-field"><label>Terminación</label><div class="chips" id="fTerminacion"></div></div>
+        <div class="chip-field"><label>Calidad <span style="color:var(--accent)">*</span></label><div class="chips" id="fCalidad"></div></div>
+        <div class="row" style="margin-bottom:12px;">
+          <div class="field sm" style="flex-basis:130px;"><label>Tono (código)</label><input id="fTono" inputmode="numeric" autocomplete="off"></div>
+          <div class="field sm" style="flex-basis:130px;"><label>Lote</label><input id="fLote" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Clasificadora <span class="req">*</span></label><input id="fClasificadora" list="dlClasificadoras" autocomplete="off"></div>
+          <div class="field"><label>Auxiliar (quien controla) <span class="req">*</span></label><input id="fAuxiliar" list="dlAuxiliares" autocomplete="off"></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="section-title">Controles</div>
+      <div class="card">
+        <div class="ctl-grid">
+          <div class="chip-field"><label>Tono</label><div class="chips" id="cTono"></div></div>
+          <div class="chip-field"><label>Reclasificar</label><div class="chips" id="cReclasificar"></div></div>
+          <div class="chip-field"><label>1er Muestreo</label><div class="chips" id="cM1"></div></div>
+          <div class="chip-field"><label>2do Muestreo</label><div class="chips" id="cM2"></div></div>
+          <div class="chip-field"><label>Valores de Planar</label><div class="chips" id="cPlanar"></div></div>
+          <div class="chip-field"><label>Valores de Calibre</label><div class="chips" id="cCalibre"></div></div>
+        </div>
+        <div class="field"><label>Observación</label><textarea id="fObs" rows="2" maxlength="300"></textarea></div>
+      </div>
+      <div class="section-title">Defectos encontrados <span class="aside">tocá para sumar 1 · si no hay, grabá igual</span></div>
+      <div class="def-grid" id="defGrid"></div>
+      <div class="row" style="margin-top:10px;">
+        <div class="field"><label>Otro defecto (no está en la lista)</label><input id="fDefOtro" list="dlDefOtros" maxlength="50" autocomplete="off" placeholder="Escribí el defecto y tocá +1"></div>
+        <button class="btn-ghost" id="btnDefOtro">+1</button>
+      </div>
+    </div>
+  </div>
+  <div class="save-bar">
+    <div class="inner">
+      <div class="resumen" id="saveResumen">Sin defectos</div>
+      <button class="btn-ghost" id="btnLimpiar" title="Vuelve a cero los controles y defectos">Borrar</button>
+      <button class="btn-primary" id="btnGrabar">Grabar</button>
+    </div>
+  </div>
+  <div class="section-title">Controles cargados hoy <span class="aside" id="hoyAside"></span></div>
+  <div class="card tbl-wrap" id="hoyTabla"></div>
+</section>
+
+<!-- ===================== REGISTROS ===================== -->
+<section id="viewRegistros" class="hidden">
+  <div class="section-title">Buscar controles</div>
+  <div class="row filters">
+    <div class="field"><label>Desde</label><input type="date" id="rDesde"></div>
+    <div class="field"><label>Hasta</label><input type="date" id="rHasta"></div>
+    <div class="field"><label>Línea</label><select id="rLinea"></select></div>
+    <div class="field"><label>Auxiliar</label><select id="rAuxiliar"></select></div>
+    <div class="field"><label>Clasificadora</label><select id="rClasificadora"></select></div>
+    <div class="field"><label>Resultado</label><select id="rResultado"><option value="">Todos</option><option value="hall">Con hallazgo</option><option value="ok">Sin hallazgo</option><option value="recl">Reclasificados</option></select></div>
+    <div class="field"><label>Texto</label><input id="rTexto" placeholder="producto, lote, obs…"></div>
+  </div>
+  <div class="section-title"><span id="rCount">—</span><button class="btn-ghost sm" id="rExport">⬇ Exportar Excel</button></div>
+  <div class="card tbl-wrap" id="rTabla"></div>
+  <div class="row" style="justify-content:center; margin-top:10px;"><button class="btn-ghost hidden" id="rMas">Mostrar más</button></div>
+</section>
+
+<!-- ===================== PANEL ===================== -->
+<section id="viewPanel" class="hidden">
+  <div class="section-title">Período y filtros</div>
+  <div class="chips" id="pRango" style="margin-bottom:10px;"></div>
+  <div class="row filters">
+    <div class="field"><label>Desde</label><input type="date" id="pDesde"></div>
+    <div class="field"><label>Hasta</label><input type="date" id="pHasta"></div>
+    <div class="field"><label>Línea</label><select id="pLinea"></select></div>
+    <div class="field"><label>Turno</label><select id="pTurno"></select></div>
+    <div class="field"><label>Calidad</label><select id="pCalidad"></select></div>
+    <div class="field"><label>Auxiliar</label><select id="pAuxiliar"></select></div>
+    <div class="field"><label>Clasificadora</label><select id="pClasificadora"></select></div>
+    <div class="field"><label>Producto</label><select id="pProducto"></select></div>
+  </div>
+  <div class="kpi-grid" id="pKpis"></div>
+  <div class="card explain" id="pExplain">
+    <b>Cómo leer el panel.</b> Un control tiene <b>hallazgo</b> cuando encontró al menos un defecto, el tono o algún muestreo dio MAL,
+    o el pallet se mandó a reclasificar. Un control <b>sin hallazgo</b> confirma que la Qualitron clasificó bien ese pallet: no es un control
+    mal hecho, pero si un auxiliar casi nunca encuentra nada mientras los demás sí, vale la pena revisarlo. <b>Pallets de 1ra con defectos</b>
+    son los que la máquina dejó pasar como primera: es el indicador más directo de error de clasificación.
+  </div>
+  <div class="chart-grid" style="margin-top:14px;">
+    <div class="chart-card wide"><h3>Pallets controlados en el tiempo</h3><p class="hint" id="hintTiempo">Barras: controles con y sin hallazgo · línea: % con hallazgo</p><div class="chart-box"><canvas id="chTiempo"></canvas></div></div>
+    <div class="chart-card"><h3>Por auxiliar</h3><p class="hint">Controles realizados y % con hallazgo</p><div class="chart-box tall"><canvas id="chAux"></canvas></div></div>
+    <div class="chart-card"><h3>Por hora del día</h3><p class="hint">Cobertura del control y dónde aparecen más problemas</p><div class="chart-box tall"><canvas id="chHora"></canvas></div></div>
+    <div class="chart-card"><h3>Pareto de defectos</h3><p class="hint">Piezas con cada defecto · línea: % acumulado</p><div class="chart-box tall"><canvas id="chPareto"></canvas></div></div>
+    <div class="chart-card"><h3>Por clasificadora</h3><p class="hint">Pallets controlados y % con hallazgo</p><div class="chart-box tall"><canvas id="chClasif"></canvas></div></div>
+    <div class="chart-card"><h3>Por línea</h3><p class="hint">Pallets controlados y % con hallazgo</p><div class="chart-box"><canvas id="chLinea"></canvas></div></div>
+    <div class="chart-card"><h3>Resultado de cada control</h3><p class="hint" id="hintCtl">% de controles con MAL o SI</p><div class="chart-box"><canvas id="chCtl"></canvas></div></div>
+  </div>
+  <div class="section-title">Auxiliares — efectividad del control</div>
+  <div class="card tbl-wrap" id="pTablaAux"></div>
+  <div class="section-title">Controles por auxiliar y por día <span class="aside" id="pMatrixAside"></span></div>
+  <div class="card tbl-wrap" id="pMatrix"></div>
+  <div class="section-title">Clasificadoras — calidad de lo clasificado</div>
+  <div class="card tbl-wrap" id="pTablaClasif"></div>
+  <div class="section-title">Productos con más hallazgos <span class="aside">mínimo 5 controles</span></div>
+  <div class="card tbl-wrap" id="pTablaProd"></div>
+  <div class="row" style="margin-top:16px;"><button class="btn-ghost" id="pExport">⬇ Exportar Excel del período</button><button class="btn-ghost" onclick="window.print()">🖨 Imprimir</button></div>
+</section>
+
+<!-- ===================== DATOS ===================== -->
+<section id="viewDatos" class="hidden">
+  <div class="section-title">Base de datos de la app</div>
+  <div class="card">
+    <p class="muted" style="margin-top:0">La app guarda <b>solo el último año</b>, un documento por día. Cada tablet o PC guarda una copia local
+    y solo pide a la base lo que cambió, así no se gasta la cuota gratis de Firebase. Lo más viejo se exporta a la planilla Excel histórica y se quita de la app.</p>
+    <div class="stat-list" id="dStats"></div>
+  </div>
+  <div class="datos-grid" style="margin-top:14px;">
+    <div class="card">
+      <h3>Importar desde la planilla Excel</h3>
+      <p class="muted">Elegí la <b>Planilla calidad .xlsm</b> (o una copia .xlsx). Se lee la hoja con el encabezado FECHA … AUXILIAR (Hoja1).
+      Volver a importar el mismo archivo no duplica: las filas iguales se reconocen.</p>
+      <div class="row">
+        <div class="field"><label>Archivo</label><input type="file" id="dFile" accept=".xlsx,.xlsm,.xls"></div>
+      </div>
+      <label class="muted" style="display:flex; gap:8px; align-items:center; margin-top:10px;"><input type="checkbox" id="dSoloAnio" checked> Importar solo los últimos 12 meses</label>
+      <div id="dPreview" class="muted" style="margin-top:10px;"></div>
+      <div class="row" style="margin-top:10px;"><button class="btn-primary hidden" id="dSubir">Subir a la base</button></div>
+      <div class="progress-wrap hidden" id="dProgWrap"><div class="progress-bar" id="dProg"></div></div>
+    </div>
+    <div class="card">
+      <h3>Pasar lo viejo a la planilla histórica</h3>
+      <p class="muted">Paso 1: descargá el Excel con los controles de <b>más de 12 meses</b> (mismas columnas que Hoja1) y pegalo al final de la planilla histórica.
+      Paso 2: recién ahí, quitalos de la app.</p>
+      <div id="dArchivoInfo" class="muted"></div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn-ghost" id="dArchExport">1 · Descargar Excel</button>
+        <button class="btn-danger" id="dArchBorrar" disabled>2 · Quitar de la app</button>
+      </div>
+    </div>
+  </div>
+  <div class="section-title">Listas para la carga</div>
+  <div class="card">
+    <p class="muted" style="margin-top:0">Un nombre por renglón. También se suman solos los nombres que aparecen en los controles cargados.</p>
+    <div class="lists-grid">
+      <div class="field"><label>Auxiliares</label><textarea id="lAux"></textarea></div>
+      <div class="field"><label>Clasificadoras</label><textarea id="lClasif"></textarea></div>
+      <div class="field"><label>Productos</label><textarea id="lProd"></textarea></div>
+    </div>
+    <div class="row" style="margin-top:10px;"><button class="btn-primary" id="lGuardar">Guardar listas</button></div>
+  </div>
+  <div class="section-title">Este dispositivo</div>
+  <div class="card">
+    <p class="muted" style="margin-top:0" id="dDevice"></p>
+    <button class="btn-ghost" id="dResync">Volver a descargar todo</button>
+  </div>
+</section>
+</main>
+
+<footer class="app-footer">
+  <span>App desarrollada por</span>
+  <img src="./appsart-brand.png" alt="AppsArt">
+</footer>
+<div class="toast" id="toast"></div>
+<div class="confirm-bg hidden" id="confirmBg">
+  <div class="confirm-box" role="dialog" aria-modal="true">
+    <p id="confirmMsg"></p>
+    <div class="row" style="justify-content:flex-end;"><button class="btn-ghost" id="confirmNo">Cancelar</button><button class="btn-primary" id="confirmOk">Sí, seguir</button></div>
+  </div>
+</div>
+
+<datalist id="dlProductos"></datalist>
+<datalist id="dlClasificadoras"></datalist>
+<datalist id="dlAuxiliares"></datalist>
+<datalist id="dlDefOtros"></datalist>
+
+<script>
+'use strict';
+/* =====================================================================
+   Control de Pallets — Calidad Alberdi (by AppsArt)
+   Digitaliza la "Planilla calidad" (Hoja2 = formulario, Hoja1 = base).
+   Modelo en Firestore pensado para gastar poca cuota:
+     pallets_dias/{AAAA-MM-DD} = { fecha, regs:{ <id>: control }, archivado, updatedAt }
+     pallets_config/listas     = { auxiliares[], clasificadoras[], productos[], planillaCols[] }
+   Cada dispositivo guarda los días en IndexedDB y solo escucha los documentos
+   con updatedAt posterior a su última sincronización.
+   ===================================================================== */
+
+const DEMO = new URLSearchParams(location.search).has('demo');
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCvvxXlUYNq24NEwv5ne1mwig8XsnurG90",
+  authDomain: "appsart-qualitron.firebaseapp.com",
+  projectId: "appsart-qualitron",
+  storageBucket: "appsart-qualitron.firebasestorage.app",
+  messagingSenderId: "1053105465688",
+  appId: "1:1053105465688:web:5d3869cdc2d964b31e1d2d"
+};
+const COL_DIAS = 'pallets_dias';
+const COL_CONFIG = 'pallets_config';
+const OPERADOR_EMAIL = 'operador@qualitron.app';
+const LS = DEMO ? 'pallets_demo_' : 'pallets_';
+const RETENCION_DIAS = 365;
+
+/* ---------- Catálogo (BASE DE DATOS de la planilla, sin nombres de personas) ---------- */
+const LINEAS = ['5','6','7','8','9','10','11','12','13'];
+const TURNOS = ['Mañana','Tarde','Noche'];
+const TERMINACIONES = ['NAT','PUL','OUT','Mate','Brillante'];
+const CALIDADES = ['1ra','2da'];
+const FORMATOS = ['20x60','30x60','60x60','20x80','40x80','80x80','20x120','60x120','120x120','20x160','80x160'];
+const CTL_BM = ['BIEN','MAL'];
+const CTL_BMM = ['BIEN','MODIFICADO','MAL'];
+/* Defectos del formulario (Hoja2), en el mismo orden. Son la clave guardada: no renombrar. */
+const DEFECTOS = [
+  'Cachado rectificadora','Mancha blanca','Borde pelado/raspado','Raya transversa/pulidora','Franjeado','Cachado',
+  'Despunte cocido/crudo','Biselado de rectificado','Gota de aceite/cubierta','Opaco','Despuntes','Gota de inkjet',
+  'Grietas/agrietado','Ampollado','Raya de emergencia','Foliado','Suciedad pulida','Sobrecarga-lechoso',
+  'Grumos de esmalte','Placas sin rectificar','Suciedad prensa','Grieta lateral','Placas rotas','Pinchazos/poros',
+  'Planar/trapecio','Suciedad explotada/horno','Variación de tono'
+];
+/* Encabezados de Hoja1 que nombran el mismo defecto con otras palabras (clave normalizada → defecto de la app). */
+const ALIAS_DEFECTOS = {
+  despuntecrudococido:'Despunte cocido/crudo', despuntecocidocrudo:'Despunte cocido/crudo',
+  suciedaddehornoexplotada:'Suciedad explotada/horno', suciedadexplotadahorno:'Suciedad explotada/horno',
+  suciedaddeprensa:'Suciedad prensa', pinchazosporos:'Pinchazos/poros', grietasagrietado:'Grietas/agrietado',
+  rayatraversapulidora:'Raya transversa/pulidora', variaciondetono:'Variación de tono'
+};
+
+/* ---------- Utilidades ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const isoDate = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const todayIso = () => isoDate(new Date());
+const addDays = (iso, n) => { const [y,m,d] = iso.split('-').map(Number); return isoDate(new Date(y, m-1, d+n)); };
+const fmtFecha = iso => { if(!iso) return ''; const [y,m,d] = iso.split('-'); return d+'/'+m+'/'+y; };
+const fmtFechaCorta = iso => { const [,m,d] = iso.split('-'); return d+'/'+m; };
+const normKey = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+const normHeader = s => String(s||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();
+const pct = (a,b) => b ? (100*a/b) : 0;
+const fmtPct = v => (Math.round(v*10)/10).toLocaleString('es-AR') + '%';
+const fmtN = v => Math.round(v).toLocaleString('es-AR');
+const fmt1 = v => (Math.round(v*10)/10).toLocaleString('es-AR');
+function lsGet(k, f){ try { const v = localStorage.getItem(LS+k); return v==null ? f : v; } catch(e){ return f; } }
+function lsSet(k, v){ try { localStorage.setItem(LS+k, v); } catch(e){} }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function cyrb53(str){ let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for(let i=0;i<str.length;i++){ const ch=str.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677);} h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909); return (4294967296*(2097151&h2)+(h1>>>0)).toString(36); }
+let toastT = null;
+function toast(msg, err){ const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (err?' err':''); clearTimeout(toastT); toastT = setTimeout(()=>t.className='toast', err?4200:2400); }
+/* Confirmación propia (los carteles confirm() del navegador no andan en todos lados y se ven chicos en tablet). */
+function askConfirm(msg, okLabel){
+  return new Promise(res => {
+    const bg = $('confirmBg'); $('confirmMsg').textContent = msg; $('confirmOk').textContent = okLabel || 'Sí, seguir';
+    bg.classList.remove('hidden');
+    const done = v => { bg.classList.add('hidden'); $('confirmOk').onclick = $('confirmNo').onclick = bg.onclick = null; res(v); };
+    $('confirmOk').onclick = () => done(true); $('confirmNo').onclick = () => done(false);
+    bg.onclick = e => { if(e.target === bg) done(false); };
+    $('confirmOk').focus();
+  });
+}
+function capWords(s){ s = String(s||'').trim().replace(/\s+/g,' '); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function uniqSorted(arr){ const m = new Map(); arr.forEach(v => { v = String(v||'').trim(); if(v && !m.has(normKey(v))) m.set(normKey(v), v); }); return [...m.values()].sort((a,b)=>a.localeCompare(b,'es')); }
+
+/* ---------- Derivados de un control ---------- */
+function sumDef(r){ let s = 0; const d = r.defectos||{}; for(const k in d) s += Number(d[k])||0; return s; }
+function pallets(r){ return Math.max(1, Number(r.cantidad)||1); }
+function hallazgo(r){ return sumDef(r) > 0 || r.reclasificar === 'SI' || r.ctlTono === 'MAL' || r.m1 === 'MAL' || r.m2 === 'MAL'; }
+
+/* =====================================================================
+   Estado
+   ===================================================================== */
+const S = {
+  role: null,            // 'operador' | 'panel'
+  view: null,
+  dias: {},              // fecha -> {fecha, regs:{}}
+  config: { auxiliares:[], clasificadoras:[], productos:[], planillaCols:[] },
+  lecturas: 0,
+  synced: false,
+  editing: null,         // {fecha, id} mientras se edita
+  form: null,
+  regLimit: 200,
+  importRows: null,
+};
+
+/* =====================================================================
+   Caché local (IndexedDB) — una entrada por día
+   ===================================================================== */
+const Cache = {
+  db: null, mem: new Map(),
+  open(){
+    return new Promise(res => {
+      if(DEMO || !window.indexedDB){ res(); return; }
+      try {
+        const r = indexedDB.open('pallets_cache_' + firebaseConfig.projectId, 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('dias', { keyPath:'fecha' });
+        r.onsuccess = () => { this.db = r.result; res(); };
+        r.onerror = () => res();
+      } catch(e){ res(); }
+    });
+  },
+  all(){
+    if(!this.db) return Promise.resolve([...this.mem.values()]);
+    return new Promise(res => { const q = this.db.transaction('dias').objectStore('dias').getAll(); q.onsuccess = () => res(q.result||[]); q.onerror = () => res([]); });
+  },
+  put(d){ if(!this.db){ this.mem.set(d.fecha, d); return; } try { this.db.transaction('dias','readwrite').objectStore('dias').put(d); } catch(e){} },
+  del(f){ if(!this.db){ this.mem.delete(f); return; } try { this.db.transaction('dias','readwrite').objectStore('dias').delete(f); } catch(e){} },
+  clear(){ if(!this.db){ this.mem.clear(); return Promise.resolve(); } return new Promise(res => { const t = this.db.transaction('dias','readwrite'); t.objectStore('dias').clear(); t.oncomplete = () => res(); t.onerror = () => res(); }); }
+};
+
+/* =====================================================================
+   Backend: Firestore real, o memoria en modo demo
+   ===================================================================== */
+let db = null, auth = null, FV = null;
+if(!DEMO){
+  try {
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore(); auth = firebase.auth(); FV = firebase.firestore.FieldValue;
+    try { db.enablePersistence({ synchronizeTabs:false }).catch(()=>{}); } catch(e){}
+  } catch(e){ console.warn('Firebase no disponible', e); }
+}
+
+const Remote = DEMO ? makeDemoRemote() : {
+  listen(sinceMs, onDocs, onErr){
+    let q = db.collection(COL_DIAS);
+    if(sinceMs > 0) q = q.where('updatedAt', '>', firebase.firestore.Timestamp.fromMillis(sinceMs));
+    return q.onSnapshot(snap => {
+      const out = [];
+      snap.docChanges().forEach(ch => {
+        if(ch.type === 'removed') return;
+        if(!snap.metadata.fromCache) S.lecturas++;
+        const d = ch.doc.data({ serverTimestamps:'estimate' });
+        out.push({ fecha: ch.doc.id, regs: d.regs||{}, archivado: !!d.archivado,
+          upd: d.updatedAt && d.updatedAt.toMillis ? d.updatedAt.toMillis() : 0, pending: ch.doc.metadata.hasPendingWrites });
+      });
+      onDocs(out, snap.metadata);
+    }, onErr);
+  },
+  addRecord(fecha, rec){
+    return db.collection(COL_DIAS).doc(fecha).set({ fecha, archivado:false, regs:{ [rec.id]: rec }, updatedAt: FV.serverTimestamp() }, { merge:true });
+  },
+  replaceRecord(fecha, rec){
+    return db.collection(COL_DIAS).doc(fecha).update(new firebase.firestore.FieldPath('regs', rec.id), rec, 'updatedAt', FV.serverTimestamp());
+  },
+  deleteRecord(fecha, id){
+    return db.collection(COL_DIAS).doc(fecha).update(new firebase.firestore.FieldPath('regs', id), FV.delete(), 'updatedAt', FV.serverTimestamp());
+  },
+  async writeDays(days, onProgress){   // days: [{fecha, regs}] — mezcla con lo existente
+    const CH = 20;
+    for(let i=0; i<days.length; i+=CH){
+      const b = db.batch();
+      days.slice(i, i+CH).forEach(d => b.set(db.collection(COL_DIAS).doc(d.fecha), { fecha:d.fecha, archivado:false, regs:d.regs, updatedAt: FV.serverTimestamp() }, { merge:true }));
+      await b.commit();
+      onProgress && onProgress(Math.min(days.length, i+CH), days.length);
+    }
+  },
+  async archiveDays(fechas){
+    const CH = 100;
+    for(let i=0; i<fechas.length; i+=CH){
+      const b = db.batch();
+      fechas.slice(i, i+CH).forEach(f => b.set(db.collection(COL_DIAS).doc(f), { fecha:f, archivado:true, regs:{}, updatedAt: FV.serverTimestamp() }));
+      await b.commit();
+    }
+  },
+  async getConfig(){ const s = await db.collection(COL_CONFIG).doc('listas').get(); S.lecturas++; return s.exists ? s.data() : null; },
+  saveConfig(cfg){ return db.collection(COL_CONFIG).doc('listas').set(cfg, { merge:true }); }
+};
+
+/* ---------- Modo demo: datos de ejemplo en memoria (nombres ficticios) ---------- */
+function makeDemoRemote(){
+  const mem = {}; const listeners = [];
+  let seed = 7; const rnd = () => { seed = (seed*16807) % 2147483647; return (seed-1)/2147483646; };
+  const pick = a => a[Math.floor(rnd()*a.length)];
+  const AUX = ['Gómez, Laura','Ferreyra, Pablo','Ríos, Carla','Medina, Sergio','Paz, Daniela'];
+  const CLAS = ['Ana Ledesma','Bruno Sosa','Celeste Ruiz','Diego Vera','Elena Funes','Franco Ibáñez'];
+  const PROD = [['Peca.Eco','20x120','NAT'],['Liscio Ivo .Eco Nat','60x120','NAT'],['Burdeos Natural','60x60','Mate'],['Arica Intenso','20x80','NAT'],['Nordika Greige','20x120','NAT'],['Medley Beige','20x60','Mate'],['Marga Tau Eco Grp','60x60','PUL'],['Tolima Grafito','60x120','PUL']];
+  const auxRate = { 'Gómez, Laura':.34, 'Ferreyra, Pablo':.22, 'Ríos, Carla':.30, 'Medina, Sergio':.08, 'Paz, Daniela':.27 };
+  const now = new Date(); const base = Date.now() - 400*864e5;
+  for(let k=400; k>=0; k--){
+    const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate()-k);
+    if(dt.getDay() === 0) continue;
+    const fecha = isoDate(dt); const regs = {};
+    const n = k===0 ? Math.min(40, Math.round(now.getHours()*2.7)) : 55 + Math.floor(rnd()*18);
+    for(let i=0;i<n;i++){
+      const hora = [6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,0,1,2,3,4][Math.floor(rnd()*23)];
+      if(k===0 && hora > now.getHours()) continue;
+      const turno = hora>=6 && hora<14 ? 'Mañana' : hora>=14 && hora<22 ? 'Tarde' : 'Noche';
+      const aux = AUX[(Math.floor(hora/8) + (k%3)) % AUX.length];
+      const p = pick(PROD); const linea = pick(['8','9','10','11','12','13']);
+      const calidad = rnd() < .85 ? '1ra' : '2da';
+      const defectos = {};
+      let rate = auxRate[aux] * (linea==='11' ? 1.5 : 1) * (hora>=0 && hora<6 ? 1.3 : 1);
+      if(rnd() < rate){ const nd = 1 + Math.floor(rnd()*2); for(let j=0;j<nd;j++){ const d = DEFECTOS[Math.floor(Math.pow(rnd(),2.2)*DEFECTOS.length)]; defectos[d] = (defectos[d]||0) + 1 + Math.floor(rnd()*6); } }
+      const malTono = rnd() < .04; const recl = Object.keys(defectos).length && rnd() < .25;
+      const id = 'd' + k + '_' + i;
+      regs[id] = { id, fecha, hora, linea, turno, producto:p[0], formato:p[1], terminacion:p[2], calidad, tono: calidad==='2da' ? '0' : String(30+Math.floor(rnd()*30)),
+        lote: String(10+Math.floor(rnd()*40)), clasificadora: CLAS[(Math.floor(hora/8)*2 + i) % CLAS.length], auxiliar: aux, cantidad:1,
+        ctlTono: malTono ? 'MAL' : 'BIEN', m1: rnd()<.1 ? (rnd()<.3?'MAL':'BIEN') : '', m2:'', reclasificar: recl ? 'SI' : '',
+        planar: rnd()<.6 ? 'MODIFICADO' : 'BIEN', calibre:'BIEN', obs:'', defectos, origen:'demo', creado: 0 };
+    }
+    mem[fecha] = { fecha, regs, archivado:false, upd: base + (400-k)*864e5 };
+  }
+  const emit = fechas => listeners.forEach(l => l(fechas.map(f => Object.assign({}, mem[f], { regs: Object.assign({}, mem[f].regs) })), { fromCache:false }));
+  const touch = f => { mem[f].upd = Date.now(); emit([f]); };
+  return {
+    listen(since, onDocs){ listeners.push(onDocs); setTimeout(() => onDocs(Object.values(mem).filter(d => d.upd > since), { fromCache:false }), 150); return () => {}; },
+    async addRecord(f, rec){ mem[f] = mem[f] || { fecha:f, regs:{} }; mem[f].archivado = false; mem[f].regs[rec.id] = rec; touch(f); },
+    async replaceRecord(f, rec){ mem[f].regs[rec.id] = rec; touch(f); },
+    async deleteRecord(f, id){ delete mem[f].regs[id]; touch(f); },
+    async writeDays(days, onProgress){ days.forEach((d,i) => { mem[d.fecha] = mem[d.fecha] || { fecha:d.fecha, regs:{} }; mem[d.fecha].archivado=false; Object.assign(mem[d.fecha].regs, d.regs); mem[d.fecha].upd = Date.now(); onProgress && onProgress(i+1, days.length); }); emit(days.map(d=>d.fecha)); },
+    async archiveDays(fechas){ fechas.forEach(f => { mem[f] = { fecha:f, regs:{}, archivado:true, upd:Date.now() }; }); emit(fechas); },
+    async getConfig(){ return { auxiliares: AUX, clasificadoras: CLAS, productos: PROD.map(p=>p[0]) }; },
+    async saveConfig(){ }
+  };
+}
+
+/* =====================================================================
+   Sincronización
+   ===================================================================== */
+let unsub = null, renderPending = false;
+function scheduleRender(){ if(renderPending) return; renderPending = true; requestAnimationFrame(() => { renderPending = false; rebuildDerived(); renderView(); }); }
+
+async function startData(){
+  await Cache.open();
+  const cached = await Cache.all();
+  cached.forEach(d => { if(!d.archivado && d.regs && Object.keys(d.regs).length) S.dias[d.fecha] = d; });
+  if(cached.length) scheduleRender();
+  else lsSet('lastSync', '0');   // sin copia local (navegador limpio, demo): hay que bajar todo, no solo lo nuevo
+  try {
+    const cfgLocal = lsGet('config', null);
+    if(cfgLocal) S.config = Object.assign(S.config, JSON.parse(cfgLocal));
+    const cfg = await Remote.getConfig();
+    if(cfg){ S.config = Object.assign(S.config, cfg); lsSet('config', JSON.stringify(S.config)); }
+  } catch(e){ console.warn('config', e); }
+  subscribe();
+}
+
+function subscribe(){
+  if(unsub){ try { unsub(); } catch(e){} }
+  const last = Number(lsGet('lastSync', 0)) || 0;
+  const since = last ? last - 10*60*1000 : 0;     // margen de 10 min para escrituras en vuelo
+  unsub = Remote.listen(since, (docs, meta) => {
+    let maxU = Number(lsGet('lastSync', 0)) || 0;
+    docs.forEach(d => {
+      const vacio = d.archivado || !d.regs || !Object.keys(d.regs).length;
+      if(vacio){ delete S.dias[d.fecha]; Cache.del(d.fecha); }
+      else { const e = { fecha:d.fecha, regs:d.regs, upd:d.upd }; S.dias[d.fecha] = e; Cache.put(e); }
+      if(!d.pending && d.upd > maxU) maxU = d.upd;
+    });
+    if(!meta || !meta.fromCache){ lsSet('lastSync', String(maxU)); S.synced = true; setConn(DEMO ? 'demo' : 'ok'); }
+    scheduleRender();
+  }, err => {
+    console.error(err); setConn('off');
+    toast(err && err.code === 'permission-denied' ? 'La base todavía no tiene permisos para esta app (reglas de Firestore).' : 'Sin conexión con la base: se sigue trabajando con la copia local.', true);
+  });
+}
+function setConn(s){ const d = $('connDot'); d.className = 'conn-dot ' + s; d.title = s==='ok' ? 'Conectado y sincronizado' : s==='demo' ? 'Modo demostración' : 'Sin conexión'; }
+window.addEventListener('online', () => setConn(DEMO?'demo':'ok'));
+window.addEventListener('offline', () => setConn('off'));
+
+/* ---------- Índices derivados ---------- */
+const D = { all: [], prodInfo: {}, aux: [], clasif: [], prods: [], otrosDef: [] };
+function allRecords(){ const out = []; for(const f in S.dias){ const regs = S.dias[f].regs; for(const id in regs){ const r = regs[id]; r.fecha = f; r.id = id; out.push(r); } } return out; }
+function rebuildDerived(){
+  // Más nuevo primero: por fecha, después lo último cargado en la app, después la hora.
+  D.all = allRecords().sort((a,b) => a.fecha !== b.fecha ? (a.fecha < b.fecha ? 1 : -1) : ((b.creado||0) - (a.creado||0)) || (Number(b.hora) - Number(a.hora)));
+  const pi = {}; const aux = [], clas = [], prods = [], otros = new Set();
+  for(let i = D.all.length-1; i >= 0; i--){ const r = D.all[i]; if(r.producto) pi[normKey(r.producto)] = { formato:r.formato, terminacion:r.terminacion }; }
+  D.all.forEach(r => { aux.push(r.auxiliar); clas.push(r.clasificadora); prods.push(r.producto); Object.keys(r.defectos||{}).forEach(k => { if(!DEFECTOS.includes(k)) otros.add(k); }); });
+  D.prodInfo = pi;
+  D.aux = uniqSorted(aux.concat(S.config.auxiliares||[]));
+  D.clasif = uniqSorted(clas.concat(S.config.clasificadoras||[]));
+  D.prods = uniqSorted(prods.concat(S.config.productos||[]));
+  D.otrosDef = [...otros].sort();
+  fillDatalist('dlAuxiliares', D.aux); fillDatalist('dlClasificadoras', D.clasif); fillDatalist('dlProductos', D.prods); fillDatalist('dlDefOtros', D.otrosDef);
+}
+function horaOrd(h){ h = Number(h); return isNaN(h) ? -1 : h; }
+function fillDatalist(id, arr){ $(id).innerHTML = arr.map(v => '<option value="'+esc(v)+'">').join(''); }
+function fillSelect(sel, arr, allLabel){ const cur = sel.value; sel.innerHTML = '<option value="">'+(allLabel||'Todos')+'</option>' + arr.map(v => '<option value="'+esc(v)+'">'+esc(v)+'</option>').join(''); if(arr.includes(cur)) sel.value = cur; }
+
+/* =====================================================================
+   Login y navegación
+   ===================================================================== */
+function showGate(){ $('loginGate').classList.remove('hidden'); $('rolePick').classList.remove('hidden'); $('pinForm').classList.add('hidden'); $('loginError').textContent=''; }
+function enter(role){
+  S.role = role; lsSet('role', role);
+  $('loginGate').classList.add('hidden');
+  document.querySelectorAll('#viewTabs .tab-chip').forEach(b => b.classList.toggle('hidden', role === 'panel' && b.dataset.view !== 'panel'));
+  $('topSub').textContent = (role === 'panel' ? 'Solo panel' : 'Operador') + (DEMO ? ' · DEMO' : '') + ' · Alberdi';
+  if(!S.started){ S.started = true; startData(); }
+  showView(role === 'panel' ? 'panel' : (lsGet('view','carga')));
+}
+$('rolePick').addEventListener('click', e => {
+  const b = e.target.closest('.role-btn'); if(!b) return;
+  if(b.dataset.role === 'panel'){ enter('panel'); return; }
+  $('rolePick').classList.add('hidden'); $('pinForm').classList.remove('hidden'); $('pinInput').value=''; $('pinInput').focus();
+});
+$('btnLoginBack').onclick = showGate;
+$('pinInput').addEventListener('keydown', e => { if(e.key === 'Enter') $('btnLogin').click(); });
+$('btnLogin').onclick = async () => {
+  const pin = $('pinInput').value.trim(); if(!pin){ $('loginError').textContent = 'Ingresá el PIN.'; return; }
+  if(DEMO){ enter('operador'); return; }
+  $('btnLogin').disabled = true; $('loginError').textContent = '';
+  try { await auth.signInWithEmailAndPassword(OPERADOR_EMAIL, pin); enter('operador'); }
+  catch(err){ $('loginError').textContent = (err && (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential' || err.code === 'auth/invalid-login-credentials')) ? 'PIN incorrecto.' : 'No se pudo ingresar (' + (err.code||'sin conexión') + ').'; }
+  $('btnLogin').disabled = false;
+};
+$('btnLogout').onclick = async () => { lsSet('role',''); if(auth && auth.currentUser){ try { await auth.signOut(); } catch(e){} } S.role = null; showGate(); };
+$('viewTabs').addEventListener('click', e => { const b = e.target.closest('.tab-chip'); if(b) showView(b.dataset.view); });
+
+function showView(v){
+  if(S.role === 'panel') v = 'panel';
+  S.view = v; if(S.role === 'operador') lsSet('view', v);
+  ['carga','registros','panel','datos'].forEach(n => $('view' + n.charAt(0).toUpperCase() + n.slice(1)).classList.toggle('hidden', n !== v));
+  document.querySelectorAll('#viewTabs .tab-chip').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  renderView();
+}
+function renderView(){
+  if(S.view === 'carga') renderHoy();
+  else if(S.view === 'registros') renderRegistros();
+  else if(S.view === 'panel') renderPanel();
+  else if(S.view === 'datos') renderDatos();
+}
+
+/* =====================================================================
+   CARGA
+   ===================================================================== */
+const FORM_PERSIST = ['linea','turno','producto','formato','terminacion','calidad','tono','lote','clasificadora','auxiliar'];
+function emptyControls(){ return { ctlTono:'', m1:'', m2:'', reclasificar:'', planar:'', calibre:'', obs:'', defectos:{}, cantidad:1 }; }
+function initForm(){
+  let saved = {}; try { saved = JSON.parse(lsGet('form','{}')) || {}; } catch(e){}
+  S.form = Object.assign({ fecha: todayIso(), hora: new Date().getHours() }, emptyControls());
+  FORM_PERSIST.forEach(k => S.form[k] = saved[k] || '');
+  if(!S.form.calidad) S.form.calidad = '1ra';
+  if(saved.ctlDefaults){ ['ctlTono','planar','calibre'].forEach(k => S.form[k] = saved.ctlDefaults[k] || ''); }
+}
+function persistForm(){
+  const o = {}; FORM_PERSIST.forEach(k => o[k] = S.form[k]);
+  o.ctlDefaults = { ctlTono:S.form.ctlTono, planar:S.form.planar, calibre:S.form.calibre };
+  lsSet('form', JSON.stringify(o));
+}
+function chipGroup(el, values, key, cls){
+  el.innerHTML = values.map(v => '<button type="button" data-v="'+esc(v)+'" class="'+(cls ? cls(v) : '')+'">'+esc(v)+'</button>').join('');
+  el.onclick = e => { const b = e.target.closest('button'); if(!b) return; const v = b.dataset.v; S.form[key] = S.form[key] === v ? '' : v; syncChips(); onFormChange(key); };
+  el.dataset.key = key;
+}
+const ctlCls = v => v === 'MAL' ? 'bad' : v === 'MODIFICADO' ? 'warn' : v === 'SI' ? 'warn' : v === 'BIEN' || v === 'NO' ? 'good' : '';
+function syncChips(){ document.querySelectorAll('#viewCarga .chips[data-key]').forEach(el => { const k = el.dataset.key; el.querySelectorAll('button').forEach(b => b.classList.toggle('active', String(S.form[k]) === b.dataset.v)); }); }
+function buildCarga(){
+  const hs = []; for(let h=0; h<24; h++) hs.push('<option value="'+h+'">'+pad(h)+' h</option>');
+  $('fHora').innerHTML = hs.join('');
+  $('fFormato').innerHTML = '<option value="">—</option>' + FORMATOS.map(f => '<option>'+f+'</option>').join('');
+  chipGroup($('fLinea'), LINEAS, 'linea');
+  chipGroup($('fTurno'), TURNOS, 'turno');
+  chipGroup($('fTerminacion'), TERMINACIONES, 'terminacion');
+  chipGroup($('fCalidad'), CALIDADES, 'calidad');
+  chipGroup($('cTono'), CTL_BM, 'ctlTono', ctlCls);
+  chipGroup($('cReclasificar'), ['NO','SI'], 'reclasificar', ctlCls);
+  chipGroup($('cM1'), CTL_BM, 'm1', ctlCls);
+  chipGroup($('cM2'), CTL_BM, 'm2', ctlCls);
+  chipGroup($('cPlanar'), CTL_BMM, 'planar', ctlCls);
+  chipGroup($('cCalibre'), CTL_BMM, 'calibre', ctlCls);
+  const bindInput = (id, key, ev) => $(id).addEventListener(ev||'input', () => { S.form[key] = $(id).value; onFormChange(key); });
+  bindInput('fFecha','fecha','change'); bindInput('fHora','hora','change'); bindInput('fCantidad','cantidad');
+  bindInput('fProducto','producto'); bindInput('fFormato','formato','change'); bindInput('fTono','tono'); bindInput('fLote','lote');
+  bindInput('fClasificadora','clasificadora'); bindInput('fAuxiliar','auxiliar'); bindInput('fObs','obs');
+  $('fProducto').addEventListener('change', () => {
+    const info = D.prodInfo[normKey(S.form.producto)];
+    if(info){ if(info.formato && FORMATOS.includes(info.formato)) S.form.formato = info.formato; if(info.terminacion) S.form.terminacion = info.terminacion; fillForm(); }
+  });
+  $('defGrid').addEventListener('click', e => {
+    const b = e.target.closest('.def-btn'); if(!b) return;
+    const k = b.dataset.k; const d = S.form.defectos;
+    if(e.target.closest('.dm')){ d[k] = Math.max(0, (d[k]||0) - 1); if(!d[k]) delete d[k]; }
+    else d[k] = (d[k]||0) + 1;
+    renderDefGrid(); updateResumen();
+  });
+  $('btnDefOtro').onclick = () => {
+    let v = capWords($('fDefOtro').value); if(!v) return;
+    const match = DEFECTOS.concat(D.otrosDef).find(x => normKey(x) === normKey(v)); if(match) v = match;
+    S.form.defectos[v] = (S.form.defectos[v]||0) + 1; $('fDefOtro').value = ''; renderDefGrid(); updateResumen();
+  };
+  $('btnLimpiar').onclick = () => { Object.assign(S.form, emptyControls()); const saved = JSON.parse(lsGet('form','{}')||'{}'); if(saved.ctlDefaults) Object.assign(S.form, saved.ctlDefaults); fillForm(); };
+  $('btnGrabar').onclick = grabar;
+  $('btnCancelEdit').onclick = cancelEdit;
+}
+function onFormChange(key){
+  // Lo que se repite de un pallet al siguiente queda recordado en el dispositivo (no mientras se edita uno viejo).
+  if(!S.editing && ['fecha','hora','cantidad','obs'].indexOf(key) === -1) persistForm();
+  document.querySelectorAll('#viewCarga .field.invalid').forEach(f => f.classList.remove('invalid'));
+  updateResumen();
+}
+function fillForm(){
+  const f = S.form;
+  $('fFecha').value = f.fecha; $('fHora').value = String(f.hora); $('fCantidad').value = f.cantidad || 1;
+  $('fProducto').value = f.producto||''; $('fFormato').value = f.formato||''; $('fTono').value = f.tono||''; $('fLote').value = f.lote||'';
+  $('fClasificadora').value = f.clasificadora||''; $('fAuxiliar').value = f.auxiliar||''; $('fObs').value = f.obs||'';
+  syncChips(); renderDefGrid(); updateResumen();
+}
+function renderDefGrid(){
+  const d = S.form.defectos; const names = DEFECTOS.concat(Object.keys(d).filter(k => !DEFECTOS.includes(k)));
+  $('defGrid').innerHTML = names.map(k => { const n = d[k]||0;
+    return '<div class="def-btn'+(n?' on':'')+'" data-k="'+esc(k)+'" role="button"><span class="dn">'+esc(k)+'</span>'+(n?'<button type="button" class="dm" aria-label="Restar">−</button>':'')+'<span class="dc">'+n+'</span></div>'; }).join('');
+}
+function updateResumen(){
+  const r = S.form; const n = sumDef(r); const el = $('saveResumen');
+  const extra = []; if(r.reclasificar === 'SI') extra.push('reclasificar'); if(r.ctlTono === 'MAL') extra.push('tono MAL'); if(r.m1 === 'MAL' || r.m2 === 'MAL') extra.push('muestreo MAL');
+  if(n || extra.length){ el.className = 'resumen hall'; el.textContent = 'Con hallazgo: ' + (n ? n + ' defecto' + (n>1?'s':'') : '') + (n && extra.length ? ' · ' : '') + extra.join(' · '); }
+  else { el.className = 'resumen ok'; el.textContent = 'Sin hallazgo (pallet OK)'; }
+  $('btnGrabar').textContent = S.editing ? 'Guardar cambios' : 'Grabar';
+}
+async function grabar(){
+  const f = S.form; const faltan = [];
+  const need = [['fecha','fFecha'],['producto','fProducto'],['clasificadora','fClasificadora'],['auxiliar','fAuxiliar']];
+  need.forEach(([k,id]) => { if(!String(f[k]||'').trim()){ faltan.push(k); $(id).closest('.field').classList.add('invalid'); } });
+  if(!f.linea) faltan.push('línea'); if(!f.calidad) faltan.push('calidad');
+  if(faltan.length){ toast('Falta completar: ' + faltan.join(', '), true); return; }
+  const rec = {
+    id: S.editing ? S.editing.id : uid(), fecha: f.fecha, hora: Number(f.hora), linea: String(f.linea), turno: f.turno||'',
+    producto: f.producto.trim(), formato: f.formato||'', terminacion: f.terminacion||'', calidad: f.calidad, tono: String(f.tono||'').trim(), lote: String(f.lote||'').trim(),
+    clasificadora: f.clasificadora.trim(), auxiliar: f.auxiliar.trim(), cantidad: Math.max(1, parseInt(f.cantidad,10)||1),
+    ctlTono: f.ctlTono||'', m1: f.m1||'', m2: f.m2||'', reclasificar: f.reclasificar||'', planar: f.planar||'', calibre: f.calibre||'',
+    obs: String(f.obs||'').trim(), defectos: Object.assign({}, f.defectos), origen: 'app', creado: S.editing ? (S.editing.creado||Date.now()) : Date.now()
+  };
+  delete rec.fecha; const fecha = f.fecha;
+  $('btnGrabar').disabled = true;
+  try {
+    let p;
+    if(S.editing){
+      if(S.editing.fecha === fecha) p = Remote.replaceRecord(fecha, rec);
+      else p = Promise.all([Remote.deleteRecord(S.editing.fecha, rec.id), Remote.addRecord(fecha, rec)]);
+    } else p = Remote.addRecord(fecha, rec);
+    // Con la base sin conexión la promesa queda pendiente hasta reconectar: no se espera para seguir cargando.
+    p.catch(err => toast('No se pudo guardar en la base: ' + (err.code||err.message), true));
+    toast(S.editing ? 'Cambios guardados' : (hallazgo(rec) ? 'Control grabado — con hallazgo' : 'Control grabado — pallet OK'));
+    const wasEdit = !!S.editing; S.editing = null; $('editBanner').classList.add('hidden');
+    Object.assign(S.form, emptyControls()); const saved = JSON.parse(lsGet('form','{}')||'{}'); if(saved.ctlDefaults) Object.assign(S.form, saved.ctlDefaults);
+    if(wasEdit){ initForm(); }
+    fillForm();
+    if(wasEdit) showView('registros');
+  } finally { $('btnGrabar').disabled = false; }
+}
+function startEdit(fecha, id){
+  const r = S.dias[fecha] && S.dias[fecha].regs[id]; if(!r) return;
+  S.editing = { fecha, id, creado: r.creado };
+  S.form = Object.assign(emptyControls(), JSON.parse(JSON.stringify(r)), { fecha, hora: r.hora, defectos: Object.assign({}, r.defectos||{}) });
+  $('editBanner').classList.remove('hidden'); $('editBannerTxt').textContent = 'Editando el control del ' + fmtFecha(fecha) + ' ' + pad(r.hora) + ' h — ' + (r.producto||'');
+  showView('carga'); fillForm(); window.scrollTo(0,0);
+}
+function cancelEdit(){ S.editing = null; $('editBanner').classList.add('hidden'); initForm(); fillForm(); }
+async function borrarControl(fecha, id){
+  const r = S.dias[fecha] && S.dias[fecha].regs[id]; if(!r) return;
+  if(!(await askConfirm('¿Borrar el control del ' + fmtFecha(fecha) + ' ' + pad(r.hora) + ' h (' + r.producto + ', ' + r.auxiliar + ')?'))) return;
+  Remote.deleteRecord(fecha, id).catch(err => toast('No se pudo borrar: ' + (err.code||err.message), true));
+  toast('Control borrado');
+}
+function defResumen(r){ const d = r.defectos||{}; const ks = Object.keys(d); return ks.length ? ks.map(k => esc(k) + (d[k] > 1 ? ' ×' + d[k] : '')).join(', ') : ''; }
+function ctlTags(r){
+  const t = [];
+  if(r.reclasificar === 'SI') t.push('<span class="tag warn">Reclasificar</span>');
+  if(r.ctlTono === 'MAL') t.push('<span class="tag bad">Tono MAL</span>');
+  if(r.m1 === 'MAL') t.push('<span class="tag bad">1er muestreo MAL</span>');
+  if(r.m2 === 'MAL') t.push('<span class="tag bad">2do muestreo MAL</span>');
+  if(r.planar === 'MAL') t.push('<span class="tag bad">Planar MAL</span>'); else if(r.planar === 'MODIFICADO') t.push('<span class="tag info">Planar mod.</span>');
+  if(r.calibre === 'MAL') t.push('<span class="tag bad">Calibre MAL</span>'); else if(r.calibre === 'MODIFICADO') t.push('<span class="tag info">Calibre mod.</span>');
+  return t.join('');
+}
+function recordsTable(list, opts){
+  opts = opts || {};
+  if(!list.length) return '<p class="muted" style="margin:0">'+(opts.empty||'No hay controles.')+'</p>';
+  const canEdit = S.role === 'operador';
+  return '<table class="tbl"><thead><tr>' + (opts.fecha ? '<th>Fecha</th>' : '') + '<th>Hora</th><th>Línea</th><th>Producto</th><th>Cal.</th><th>Tono</th><th>Lote</th><th>Clasificadora</th><th>Auxiliar</th><th>Resultado</th><th>Defectos</th><th>Obs.</th>' + (canEdit ? '<th></th>' : '') + '</tr></thead><tbody>' +
+    list.map(r => '<tr>' + (opts.fecha ? '<td>'+fmtFecha(r.fecha)+'</td>' : '') + '<td>'+pad(r.hora)+' h</td><td>'+esc(r.linea)+'</td><td>'+esc(r.producto)+' <span class="muted" style="font-size:11px">'+esc(r.formato||'')+'</span></td><td>'+esc(r.calidad)+'</td><td>'+esc(r.tono)+'</td><td>'+esc(r.lote)+'</td><td>'+esc(r.clasificadora)+'</td><td>'+esc(r.auxiliar)+'</td><td>' +
+      (hallazgo(r) ? '<span class="tag warn">Hallazgo</span>' : '<span class="tag ok">OK</span>') + ctlTags(r) + '</td><td class="wrap">'+defResumen(r)+'</td><td class="wrap">'+esc(r.obs||'')+'</td>' +
+      (canEdit ? '<td><button class="btn-ghost sm" data-act="edit" data-f="'+r.fecha+'" data-id="'+esc(r.id)+'">Editar</button> <button class="btn-danger sm" data-act="del" data-f="'+r.fecha+'" data-id="'+esc(r.id)+'">Borrar</button></td>' : '') + '</tr>').join('') +
+    '</tbody></table>';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if(!b) return;
+  if(b.dataset.act === 'edit') startEdit(b.dataset.f, b.dataset.id);
+  if(b.dataset.act === 'del') borrarControl(b.dataset.f, b.dataset.id);
+});
+function renderHoy(){
+  const f = S.form ? S.form.fecha : todayIso();
+  const list = D.all.filter(r => r.fecha === f);
+  const hall = list.filter(hallazgo).length;
+  $('hoyAside').textContent = fmtFecha(f) + ' · ' + list.length + ' controles · ' + hall + ' con hallazgo';
+  $('hoyTabla').innerHTML = recordsTable(list.slice(0, 150), { empty: 'Todavía no hay controles cargados para el ' + fmtFecha(f) + '.' });
+}
+
+/* =====================================================================
+   REGISTROS
+   ===================================================================== */
+function buildRegistros(){
+  const t = todayIso(); $('rDesde').value = addDays(t, -6); $('rHasta').value = t;
+  fillSelect($('rLinea'), LINEAS, 'Todas');
+  ['rDesde','rHasta','rLinea','rAuxiliar','rClasificadora','rResultado'].forEach(id => $(id).addEventListener('change', () => { S.regLimit = 200; renderRegistros(); }));
+  let tt; $('rTexto').addEventListener('input', () => { clearTimeout(tt); tt = setTimeout(() => { S.regLimit = 200; renderRegistros(); }, 250); });
+  $('rMas').onclick = () => { S.regLimit += 300; renderRegistros(); };
+  $('rExport').onclick = () => exportXlsx(filtrarRegistros(), 'controles_pallets_' + $('rDesde').value + '_a_' + $('rHasta').value);
+}
+function filtrarRegistros(){
+  const de = $('rDesde').value || '0000', ha = $('rHasta').value || '9999', li = $('rLinea').value, au = $('rAuxiliar').value, cl = $('rClasificadora').value, rs = $('rResultado').value, tx = normKey($('rTexto').value);
+  return D.all.filter(r => r.fecha >= de && r.fecha <= ha && (!li || r.linea === li) && (!au || r.auxiliar === au) && (!cl || r.clasificadora === cl) &&
+    (!rs || (rs === 'hall' ? hallazgo(r) : rs === 'ok' ? !hallazgo(r) : r.reclasificar === 'SI')) &&
+    (!tx || normKey([r.producto, r.lote, r.obs, r.tono, defResumen(r)].join(' ')).includes(tx)));
+}
+function renderRegistros(){
+  fillSelect($('rAuxiliar'), D.aux); fillSelect($('rClasificadora'), D.clasif, 'Todas');
+  const list = filtrarRegistros(); const hall = list.filter(hallazgo).length;
+  $('rCount').textContent = list.length.toLocaleString('es-AR') + ' controles · ' + hall.toLocaleString('es-AR') + ' con hallazgo (' + fmtPct(pct(hall, list.length)) + ')';
+  $('rTabla').innerHTML = recordsTable(list.slice(0, S.regLimit), { fecha:true, empty:'No hay controles con esos filtros.' });
+  $('rMas').classList.toggle('hidden', list.length <= S.regLimit);
+}
+
+/* =====================================================================
+   PANEL
+   ===================================================================== */
+const RANGOS = [['hoy','Hoy'],['7','7 días'],['30','30 días'],['mes','Este mes'],['90','90 días'],['365','12 meses']];
+const charts = {};
+function buildPanel(){
+  $('pRango').innerHTML = RANGOS.map(([k,l]) => '<button type="button" data-k="'+k+'">'+l+'</button>').join('');
+  $('pRango').onclick = e => { const b = e.target.closest('button'); if(!b) return; setRango(b.dataset.k); renderPanel(); };
+  fillSelect($('pLinea'), LINEAS, 'Todas'); fillSelect($('pTurno'), TURNOS); fillSelect($('pCalidad'), CALIDADES, 'Todas');
+  ['pDesde','pHasta'].forEach(id => $(id).addEventListener('change', () => { lsSet('rango',''); markRango(''); renderPanel(); }));
+  ['pLinea','pTurno','pCalidad','pAuxiliar','pClasificadora','pProducto'].forEach(id => $(id).addEventListener('change', renderPanel));
+  $('pExport').onclick = () => exportXlsx(panelRecords(), 'controles_pallets_' + $('pDesde').value + '_a_' + $('pHasta').value);
+  setRango(lsGet('rango','30') || '30');
+}
+function setRango(k){
+  const t = todayIso(); let de = t;
+  if(k === 'hoy') de = t; else if(k === 'mes') de = t.slice(0,8) + '01'; else de = addDays(t, -(Number(k)-1));
+  $('pDesde').value = de; $('pHasta').value = t; lsSet('rango', k); markRango(k);
+}
+function markRango(k){ $('pRango').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.k === k)); }
+function panelRecords(){
+  const de = $('pDesde').value || '0000', ha = $('pHasta').value || '9999';
+  const li = $('pLinea').value, tu = $('pTurno').value, ca = $('pCalidad').value, au = $('pAuxiliar').value, cl = $('pClasificadora').value, pr = $('pProducto').value;
+  return D.all.filter(r => r.fecha >= de && r.fecha <= ha && (!li || r.linea === li) && (!tu || r.turno === tu) && (!ca || r.calidad === ca) && (!au || r.auxiliar === au) && (!cl || r.clasificadora === cl) && (!pr || r.producto === pr));
+}
+function agg(list, keyFn){
+  const m = new Map();
+  list.forEach(r => { const k = keyFn(r); if(k == null || k === '') return; let a = m.get(k); if(!a){ a = { k, n:0, hall:0, def:0, recl:0, dias:new Set(), def1ra:0, n1ra:0 }; m.set(k, a); }
+    const p = pallets(r); a.n += p; if(hallazgo(r)) a.hall += p; a.def += sumDef(r); if(r.reclasificar === 'SI') a.recl += p; a.dias.add(r.fecha);
+    if(r.calidad === '1ra'){ a.n1ra += p; if(sumDef(r) > 0) a.def1ra += p; } });
+  return [...m.values()];
+}
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+Chart.defaults.color = '#8B92A0'; Chart.defaults.borderColor = '#2E343C'; Chart.defaults.font.family = getComputedStyle(document.body).fontFamily; Chart.defaults.font.size = 11.5;
+const C_OK = '#4C9A62', C_HALL = '#E8A33D', C_LINE = '#46B3C8', C_BAR = '#5B6B7F';
+/* Escribe el total al final de cada barra (suma de las barras visibles de esa categoría).
+   options.plugins.totales = { fmt: (total, i) => texto } — si hay demasiadas barras no escribe nada. */
+const totalesPlugin = {
+  id: 'totales',
+  afterDatasetsDraw(chart, args, opt){
+    if(!opt || opt.off) return;
+    const horiz = chart.options.indexAxis === 'y';
+    const barras = chart.data.datasets.map((d, k) => ({ d, k })).filter(x => (x.d.type || chart.config.type) === 'bar' && chart.isDatasetVisible(x.k));
+    if(!barras.length) return;
+    const n = chart.data.labels.length; if(n > (opt.max || 40)) return;
+    const ctx = chart.ctx; ctx.save();
+    ctx.font = '700 11px ' + Chart.defaults.font.family; ctx.fillStyle = '#ECEDEF';
+    ctx.textAlign = horiz ? 'left' : 'center'; ctx.textBaseline = horiz ? 'middle' : 'bottom';
+    for(let i = 0; i < n; i++){
+      let tot = 0, pos = null, cross = null;
+      barras.forEach(({ d, k }) => {
+        tot += Number(d.data[i]) || 0;
+        const el = chart.getDatasetMeta(k).data[i]; if(!el) return;
+        if(horiz){ pos = pos == null ? el.x : Math.max(pos, el.x); cross = el.y; }
+        else { pos = pos == null ? el.y : Math.min(pos, el.y); cross = el.x; }
+      });
+      if(!tot || pos == null) continue;
+      const txt = opt.fmt ? opt.fmt(tot, i) : fmtN(tot);
+      if(horiz) ctx.fillText(txt, pos + 5, cross); else ctx.fillText(txt, cross, pos - 3);
+    }
+    ctx.restore();
+  }
+};
+Chart.register(totalesPlugin);
+function comboChart(id, labels, okData, hallData, pctData, opts){
+  destroyChart(id); opts = opts || {};
+  const horizontal = !!opts.horizontal;
+  const ds = [
+    { type:'bar', label:'Sin hallazgo', data: okData, backgroundColor: C_OK, stack:'s', order:2 },
+    { type:'bar', label:'Con hallazgo', data: hallData, backgroundColor: C_HALL, stack:'s', order:2 }
+  ];
+  if(!horizontal) ds.push({ type:'line', label:'% con hallazgo', data: pctData, borderColor: C_LINE, backgroundColor: C_LINE, yAxisID:'y2', tension:.25, pointRadius: labels.length > 40 ? 0 : 2.5, order:1 });
+  charts[id] = new Chart($(id), { data:{ labels, datasets: ds }, options:{
+    responsive:true, maintainAspectRatio:false, indexAxis: horizontal ? 'y' : 'x', interaction:{ mode:'index', intersect:false },
+    layout:{ padding: horizontal ? { right: 34 } : { top: 16 } },
+    plugins:{ legend:{ position:'bottom', labels:{ boxWidth:12 } }, totales:{ max: 40 },
+      tooltip:{ callbacks:{ afterBody: items => { const i = items[0].dataIndex; const t = (Number(okData[i])||0) + (Number(hallData[i])||0);
+        return ['Total: ' + fmtN(t)].concat(pctData[i] == null ? [] : ['% con hallazgo: ' + fmtPct(pctData[i])]); } } } },
+    scales: horizontal ? { x:{ stacked:true, beginAtZero:true }, y:{ stacked:true, ticks:{ autoSkip:false } } }
+      : { x:{ stacked:true, ticks:{ maxRotation:0, autoSkip:true } }, y:{ stacked:true, beginAtZero:true, title:{ display:true, text:'Pallets' } }, y2:{ position:'right', beginAtZero:true, suggestedMax: 50, grid:{ drawOnChartArea:false }, ticks:{ callback: v => v + '%' } } }
+  }});
+}
+function renderPanel(){
+  if(!$('pDesde').value) return;
+  fillSelect($('pAuxiliar'), D.aux); fillSelect($('pClasificadora'), D.clasif, 'Todas'); fillSelect($('pProducto'), D.prods);
+  const list = panelRecords();
+  const de = $('pDesde').value, ha = $('pHasta').value;
+  const tot = list.reduce((s,r) => s + pallets(r), 0);
+  const hall = list.reduce((s,r) => s + (hallazgo(r) ? pallets(r) : 0), 0);
+  const defs = list.reduce((s,r) => s + sumDef(r), 0);
+  const recl = list.reduce((s,r) => s + (r.reclasificar === 'SI' ? pallets(r) : 0), 0);
+  const l1 = list.filter(r => r.calidad === '1ra'); const n1 = l1.reduce((s,r)=>s+pallets(r),0); const d1 = l1.reduce((s,r)=>s+(sumDef(r)>0?pallets(r):0),0);
+  const dias = new Set(list.map(r => r.fecha)).size;
+  const horas = new Set(list.map(r => r.fecha + '|' + r.hora)).size;
+  const auxs = new Set(list.map(r => r.auxiliar)).size;
+  const kpi = (v,l,s,c) => '<div class="kpi-card '+(c||'')+'"><div class="v">'+v+'</div><div class="l">'+l+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>';
+  $('pKpis').innerHTML =
+    kpi(fmtN(tot), 'Pallets controlados', dias + ' día' + (dias===1?'':'s') + ' con control · ' + auxs + ' auxiliar' + (auxs===1?'':'es'), 'accent') +
+    kpi(dias ? fmt1(tot/dias) : '—', 'Promedio por día', horas ? fmt1(tot/horas) + ' por hora con control' : '') +
+    kpi(fmtPct(pct(hall,tot)), 'Con hallazgo', fmtN(hall) + ' pallets', 'warn') +
+    kpi(fmtPct(pct(tot-hall,tot)), 'Sin hallazgo (OK)', fmtN(tot-hall) + ' pallets', 'good') +
+    kpi(fmtPct(pct(d1,n1)), 'Pallets de 1ra con defectos', fmtN(d1) + ' de ' + fmtN(n1) + ' de 1ra', d1 ? 'bad' : '') +
+    kpi(fmtN(recl), 'Mandados a reclasificar', fmtPct(pct(recl,tot)) + ' de los controlados') +
+    kpi(tot ? fmt1(100*defs/tot) : '—', 'Defectos cada 100 pallets', fmtN(defs) + ' piezas con defecto') +
+    kpi(hall ? fmt1(defs/hall) : '—', 'Defectos por pallet con hallazgo', 'qué tan grave es cada hallazgo');
+
+  // --- En el tiempo: agrupa por día, semana o mes según el largo del período
+  const nd = Math.round((new Date(ha) - new Date(de)) / 864e5) + 1;
+  const gran = nd <= 45 ? 'dia' : nd <= 200 ? 'semana' : 'mes';
+  const keyT = r => gran === 'dia' ? r.fecha : gran === 'mes' ? r.fecha.slice(0,7) : semanaDe(r.fecha);
+  const byT = new Map(agg(list, keyT).map(a => [a.k, a]));
+  const keysT = []; if(gran === 'dia'){ for(let f = de; f <= ha; f = addDays(f,1)) keysT.push(f); } else { const s = new Set(); for(let f = de; f <= ha; f = addDays(f,1)) s.add(gran === 'mes' ? f.slice(0,7) : semanaDe(f)); keysT.push(...s); }
+  const labT = keysT.map(k => gran === 'dia' ? fmtFechaCorta(k) : gran === 'mes' ? k.slice(5,7) + '/' + k.slice(2,4) : 'sem ' + fmtFechaCorta(k));
+  $('hintTiempo').textContent = 'Por ' + (gran === 'dia' ? 'día' : gran) + ' · barras: pallets con y sin hallazgo · línea: % con hallazgo';
+  comboChart('chTiempo', labT, keysT.map(k => byT.get(k) ? byT.get(k).n - byT.get(k).hall : 0), keysT.map(k => byT.get(k) ? byT.get(k).hall : 0), keysT.map(k => byT.get(k) ? pct(byT.get(k).hall, byT.get(k).n) : null));
+
+  // --- Por auxiliar / clasificadora (horizontal, ordenadas por cantidad)
+  const ax = agg(list, r => r.auxiliar).sort((a,b) => b.n - a.n);
+  comboChart('chAux', ax.map(a => a.k), ax.map(a => a.n - a.hall), ax.map(a => a.hall), ax.map(a => pct(a.hall, a.n)), { horizontal:true });
+  const cx = agg(list, r => r.clasificadora).sort((a,b) => b.n - a.n).slice(0, 20);
+  comboChart('chClasif', cx.map(a => a.k), cx.map(a => a.n - a.hall), cx.map(a => a.hall), cx.map(a => pct(a.hall, a.n)), { horizontal:true });
+
+  // --- Por hora (orden de jornada: 6 → 5)
+  const hx = new Map(agg(list, r => String(r.hora)).map(a => [a.k, a]));
+  const horasOrd = []; for(let i=0;i<24;i++) horasOrd.push(String((i+6)%24));
+  comboChart('chHora', horasOrd.map(h => pad(h) + 'h'), horasOrd.map(h => hx.get(h) ? hx.get(h).n - hx.get(h).hall : 0), horasOrd.map(h => hx.get(h) ? hx.get(h).hall : 0), horasOrd.map(h => hx.get(h) ? pct(hx.get(h).hall, hx.get(h).n) : null));
+
+  // --- Por línea
+  const lx = new Map(agg(list, r => r.linea).map(a => [a.k, a]));
+  const lineas = LINEAS.filter(l => lx.has(l)).concat([...lx.keys()].filter(l => !LINEAS.includes(l)));
+  comboChart('chLinea', lineas.map(l => 'L' + l), lineas.map(l => lx.get(l).n - lx.get(l).hall), lineas.map(l => lx.get(l).hall), lineas.map(l => pct(lx.get(l).hall, lx.get(l).n)));
+
+  // --- Pareto
+  const dm = new Map(); list.forEach(r => { const d = r.defectos||{}; for(const k in d) dm.set(k, (dm.get(k)||0) + (Number(d[k])||0)); });
+  const par = [...dm.entries()].sort((a,b) => b[1]-a[1]).slice(0, 15); const tp = [...dm.values()].reduce((a,b)=>a+b,0); let acc = 0;
+  destroyChart('chPareto');
+  charts.chPareto = new Chart($('chPareto'), { data:{ labels: par.map(p => p[0]), datasets:[
+    { type:'bar', label:'Piezas', data: par.map(p => p[1]), backgroundColor: C_HALL, order:2 },
+    { type:'line', label:'% acumulado', data: par.map(p => (acc += p[1], tp ? 100*acc/tp : 0)), borderColor: C_LINE, backgroundColor: C_LINE, yAxisID:'y2', pointRadius:2.5, order:1 } ] },
+    options:{ responsive:true, maintainAspectRatio:false, layout:{ padding:{ top:16 } }, plugins:{ legend:{ position:'bottom', labels:{ boxWidth:12 } } },
+      scales:{ x:{ ticks:{ maxRotation:60, minRotation:35, autoSkip:false, font:{ size:10.5 } } }, y:{ beginAtZero:true }, y2:{ position:'right', min:0, max:100, grid:{ drawOnChartArea:false }, ticks:{ callback: v => v + '%' } } } } });
+
+  // --- Resultado de cada control
+  const cnt = (f) => list.reduce((s,r) => s + (f(r) ? pallets(r) : 0), 0);
+  const ctlRows = [
+    ['Tono MAL', cnt(r => r.ctlTono === 'MAL'), C_HALL], ['1er muestreo MAL', cnt(r => r.m1 === 'MAL'), C_HALL], ['2do muestreo MAL', cnt(r => r.m2 === 'MAL'), C_HALL],
+    ['Reclasificar SI', recl, C_HALL], ['Planar MAL', cnt(r => r.planar === 'MAL'), '#E15252'],
+    ['Calibre MAL', cnt(r => r.calibre === 'MAL'), '#E15252']
+  ];
+  $('hintCtl').textContent = '% de controles con MAL o SI · además: Planar MODIFICADO ' + fmtPct(pct(cnt(r => r.planar === 'MODIFICADO'), tot)) + ', Calibre MODIFICADO ' + fmtPct(pct(cnt(r => r.calibre === 'MODIFICADO'), tot));
+  destroyChart('chCtl');
+  charts.chCtl = new Chart($('chCtl'), { type:'bar', data:{ labels: ctlRows.map(c => c[0]), datasets:[{ label:'% de los controles', data: ctlRows.map(c => pct(c[1], tot)), backgroundColor: ctlRows.map(c => c[2]) }] },
+    options:{ responsive:true, maintainAspectRatio:false, indexAxis:'y', layout:{ padding:{ right:78 } }, plugins:{ legend:{ display:false }, totales:{ fmt: (v, i) => fmtPct(v) + ' (' + fmtN(ctlRows[i][1]) + ')' }, tooltip:{ callbacks:{ label: it => fmtPct(it.raw) + ' (' + fmtN(ctlRows[it.dataIndex][1]) + ' pallets)' } } }, scales:{ x:{ beginAtZero:true, ticks:{ callback: v => v + '%' } } } } });
+
+  // --- Tabla de auxiliares
+  const pHall = pct(hall, tot);
+  const maxRate = Math.max(1, ...ax.map(a => pct(a.hall, a.n)));
+  $('pTablaAux').innerHTML = ax.length ? '<table class="tbl"><thead><tr><th>Auxiliar</th><th class="n">Controles</th><th class="n">Días</th><th class="n">Prom. por día</th><th class="n">% con hallazgo</th><th class="n">vs. promedio</th><th class="n">Defectos c/100</th><th class="n">Reclasif.</th><th class="n">% sin hallazgo</th></tr></thead><tbody>' +
+    ax.map(a => { const r = pct(a.hall, a.n); const dlt = r - pHall;
+      return '<tr><td>'+esc(a.k)+'</td><td class="n">'+fmtN(a.n)+'</td><td class="n">'+a.dias.size+'</td><td class="n">'+fmt1(a.n/a.dias.size)+'</td><td class="n"><div class="bar-cell"><i style="width:'+(60*r/maxRate)+'px"></i>'+fmtPct(r)+'</div></td><td class="n '+(dlt > 0 ? 'delta-up' : 'delta-down')+'">'+(dlt>0?'+':'')+fmt1(dlt)+' pts</td><td class="n">'+fmt1(100*a.def/a.n)+'</td><td class="n">'+fmtN(a.recl)+'</td><td class="n">'+fmtPct(100-r)+'</td></tr>'; }).join('') +
+    '</tbody></table><p class="muted" style="margin:10px 2px 0; font-size:12px">"vs. promedio" compara el % con hallazgo de cada auxiliar con el del período ('+fmtPct(pHall)+'). Muy por debajo puede querer decir controles más rápidos o en líneas que andan mejor: conviene mirarlo junto con la línea y la hora.</p>'
+    : '<p class="muted" style="margin:0">Sin controles en el período.</p>';
+
+  // --- Matriz auxiliar × día (últimos 14 días del período)
+  const mDias = []; for(let f = ha, i = 0; f >= de && i < 14; f = addDays(f,-1), i++) mDias.unshift(f);
+  $('pMatrixAside').textContent = mDias.length ? fmtFecha(mDias[0]) + ' al ' + fmtFecha(mDias[mDias.length-1]) : '';
+  const mm = {}; list.forEach(r => { if(r.fecha < mDias[0]) return; (mm[r.auxiliar] = mm[r.auxiliar] || {})[r.fecha] = (mm[r.auxiliar][r.fecha]||0) + pallets(r); });
+  const dowL = ['Do','Lu','Ma','Mi','Ju','Vi','Sá'];
+  $('pMatrix').innerHTML = ax.length ? '<table class="tbl matrix"><thead><tr><th>Auxiliar</th>' + mDias.map(f => { const [y,m,d] = f.split('-').map(Number); return '<th class="n">'+dowL[new Date(y,m-1,d).getDay()]+' '+fmtFechaCorta(f)+'</th>'; }).join('') + '<th class="n">Total</th></tr></thead><tbody>' +
+    ax.map(a => { const row = mm[a.k] || {}; let t = 0; return '<tr><td>'+esc(a.k)+'</td>' + mDias.map(f => { const v = row[f]||0; t += v; return '<td class="n '+(v ? (v >= 20 ? 'hot' : '') : 'c0')+'">'+(v||'·')+'</td>'; }).join('') + '<td class="n"><b>'+t+'</b></td></tr>'; }).join('') +
+    '<tr><td><b>Total</b></td>' + mDias.map(f => '<td class="n"><b>'+(Object.values(mm).reduce((s,row) => s + (row[f]||0), 0) || '·')+'</b></td>').join('') + '<td></td></tr></tbody></table>'
+    : '<p class="muted" style="margin:0">Sin controles en el período.</p>';
+
+  // --- Tabla de clasificadoras
+  const cxAll = agg(list, r => r.clasificadora).sort((a,b) => b.n - a.n);
+  $('pTablaClasif').innerHTML = cxAll.length ? '<table class="tbl"><thead><tr><th>Clasificadora</th><th class="n">Pallets controlados</th><th class="n">% con hallazgo</th><th class="n">Pallets 1ra con defectos</th><th class="n">Defectos c/100</th><th class="n">Reclasif.</th></tr></thead><tbody>' +
+    cxAll.map(a => '<tr><td>'+esc(a.k)+'</td><td class="n">'+fmtN(a.n)+'</td><td class="n">'+fmtPct(pct(a.hall,a.n))+'</td><td class="n">'+fmtN(a.def1ra)+' <span class="muted">('+fmtPct(pct(a.def1ra,a.n1ra))+')</span></td><td class="n">'+fmt1(100*a.def/a.n)+'</td><td class="n">'+fmtN(a.recl)+'</td></tr>').join('') + '</tbody></table>'
+    : '<p class="muted" style="margin:0">Sin controles en el período.</p>';
+
+  // --- Productos
+  const px = agg(list, r => r.producto).filter(a => a.n >= 5).sort((a,b) => pct(b.hall,b.n) - pct(a.hall,a.n) || b.n - a.n).slice(0, 15);
+  $('pTablaProd').innerHTML = px.length ? '<table class="tbl"><thead><tr><th>Producto</th><th class="n">Controles</th><th class="n">% con hallazgo</th><th class="n">Defectos c/100</th><th>Defecto más frecuente</th></tr></thead><tbody>' +
+    px.map(a => { const dd = {}; list.forEach(r => { if(r.producto !== a.k) return; for(const k in (r.defectos||{})) dd[k] = (dd[k]||0) + r.defectos[k]; }); const top = Object.entries(dd).sort((x,y) => y[1]-x[1])[0];
+      return '<tr><td>'+esc(a.k)+'</td><td class="n">'+fmtN(a.n)+'</td><td class="n">'+fmtPct(pct(a.hall,a.n))+'</td><td class="n">'+fmt1(100*a.def/a.n)+'</td><td>'+(top ? esc(top[0]) + ' <span class="muted">('+top[1]+')</span>' : '—')+'</td></tr>'; }).join('') + '</tbody></table>'
+    : '<p class="muted" style="margin:0">Ningún producto con 5 controles o más en el período.</p>';
+}
+function semanaDe(iso){ const [y,m,d] = iso.split('-').map(Number); const dt = new Date(y, m-1, d); const dow = (dt.getDay() + 6) % 7; return isoDate(new Date(y, m-1, d - dow)); }
+
+/* =====================================================================
+   EXCEL: exportar con las columnas de Hoja1
+   ===================================================================== */
+const COLS_BASE = ['FECHA','CANTIDAD','LINEA','TERMINACION','PRODUCTO','FORMATO','CALIDAD','TONO (cód.)','LOTE','CLASIFICADORA','TURNO','AUXILIAR','HORA','TONO','1er Muestreo','2do Muestreo','Reclasificar','Valores de Planar','Valores de Calibre','OBSERVACION','DEFECTOS'];
+function exportXlsx(list, nombre){
+  if(!list.length){ toast('No hay controles para exportar', true); return; }
+  // Columnas de defectos: primero las de la planilla histórica (si se importó), después el resto.
+  const pc = (S.config.planillaCols || []);
+  const usados = new Set(); list.forEach(r => Object.keys(r.defectos||{}).forEach(k => usados.add(k)));
+  const cols = pc.map(c => ({ key:c.key, label:c.label }));
+  const ya = new Set(cols.map(c => c.key));
+  DEFECTOS.concat([...usados].sort()).forEach(k => { if(!ya.has(k)){ ya.add(k); cols.push({ key:k, label:k }); } });
+  const rows = list.slice().sort((a,b) => a.fecha === b.fecha ? horaOrd(a.hora) - horaOrd(b.hora) : (a.fecha < b.fecha ? -1 : 1)).map(r => {
+    const d = r.defectos || {}; const tot = sumDef(r);
+    return [null, pallets(r), num(r.linea), r.terminacion||'', r.producto||'', r.formato||'', r.calidad||'', num(r.tono), num(r.lote), r.clasificadora||'', r.turno||'', r.auxiliar||'', Number(r.hora),
+      r.ctlTono||'', r.m1||'', r.m2||'', r.reclasificar||'', r.planar||'', r.calibre||'', r.obs||'', tot || ''].concat(cols.map(c => d[c.key] || ''));
+  });
+  const aoa = [COLS_BASE.concat(cols.map(c => c.label))].concat(rows);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const sorted = list.slice().sort((a,b) => a.fecha === b.fecha ? horaOrd(a.hora) - horaOrd(b.hora) : (a.fecha < b.fecha ? -1 : 1));
+  sorted.forEach((r, i) => { const [y,m,d] = r.fecha.split('-').map(Number); ws[XLSX.utils.encode_cell({ r:i+1, c:0 })] = { t:'n', v:(Date.UTC(y,m-1,d) - Date.UTC(1899,11,30)) / 864e5, z:'dd/mm/yyyy' }; });
+  ws['!cols'] = aoa[0].map((h,i) => ({ wch: i < 21 ? Math.max(8, String(h).length + 2) : 6 }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Hoja1');
+  XLSX.writeFile(wb, nombre + '.xlsx');
+}
+function num(v){ const s = String(v==null?'':v).trim(); return s !== '' && /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : s; }
+
+/* =====================================================================
+   EXCEL: importar Hoja1 de la planilla
+   ===================================================================== */
+const MAP_FIJO = { 'FECHA':'fecha','CANTIDAD':'cantidad','LINEA':'linea','TERMINACION':'terminacion','PRODUCTO':'producto','FORMATO':'formato','CALIDAD':'calidad','LOTE':'lote',
+  'CLASIFICADORA':'clasificadora','TURNO':'turno','AUXILIAR':'auxiliar','HORA':'hora','1ER MUESTREO':'m1','2DO MUESTREO':'m2','RECLASIFICAR':'reclasificar',
+  'VALORES DE PLANAR':'planar','VALORES DE CALIBRE':'calibre','OBSERVACION':'obs','OBSERVACIONES':'obs','DEFECTOS':'defCol' };
+function excelSerialToIso(v){ const d = new Date(Math.round((v - 25569) * 864e5)); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth()+1) + '-' + pad(d.getUTCDate()); }
+function parseFecha(v){
+  if(v == null || v === '') return null;
+  if(typeof v === 'number') return v > 20000 && v < 80000 ? excelSerialToIso(v) : null;
+  if(v instanceof Date) return isoDate(v);
+  const s = String(v).trim().replace(/[\/\-.\s]+/g, '/');           // "28//11/2025", "14//4 24" → con una sola barra
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/) || s.match(/^(\d{1,2})\/(\d{2})(\d{2})$/);   // también "17/0424"
+  if(m){ let y = Number(m[3]); if(y < 100) y += 2000; const mo = Number(m[2]), d = Number(m[1]);
+    if(mo < 1 || mo > 12 || d < 1 || d > 31) return null; return y + '-' + pad(mo) + '-' + pad(d); }
+  const m2 = s.match(/^(\d{4})\/(\d{2})\/(\d{2})$/); return m2 ? m2[1] + '-' + m2[2] + '-' + m2[3] : null;
+}
+/* La Hoja1 está en orden de fecha (de lo más nuevo a lo más viejo). Una fecha fuera de lugar
+   (año mal tipeado: 2011, 2029, 2302…, o texto ilegible) se corrige mirando las filas vecinas:
+   primero se prueba el mismo día y mes con el año de la vecina; si no cierra, se usa la fecha de la vecina. */
+const FECHA_MIN = '2022-01-01';
+function diasEntre(a, b){ return Math.abs((Date.parse(a) - Date.parse(b)) / 864e5); }
+function fechasConVecinas(parsed){
+  const fc = parsed.colMap.findIndex(m => m && m.f === 'fecha');
+  const hoy1 = addDays(todayIso(), 1);
+  const raw = parsed.rows.map(row => (row && row.some(v => v != null && v !== '')) ? parseFecha(row[fc]) : undefined);
+  const ok = raw.map(f => !!f && f >= FECHA_MIN && f <= hoy1);
+  const n = raw.length; const arriba = new Array(n), abajo = new Array(n);
+  let last = null; for(let i=0;i<n;i++){ arriba[i] = last; if(ok[i]) last = raw[i]; }
+  last = null; for(let i=n-1;i>=0;i--){ abajo[i] = last; if(ok[i]) last = raw[i]; }
+  return raw.map((f, i) => {
+    if(f === undefined) return null;
+    const a = arriba[i], b = abajo[i];
+    // Fecha en rango pero lejísimos de las dos vecinas (ej. 2021-06-15 entre 2024-06-16 y 2024-06-14)
+    const lejos = ok[i] && a && b && diasEntre(a, b) <= 7 && diasEntre(f, a) > 45 && diasEntre(f, b) > 45;
+    if(ok[i] && !lejos) return { f, fix:false };
+    const vecinas = [a, b].filter(Boolean); if(!vecinas.length) return { f:null, fix:false };
+    if(f){ for(const vz of vecinas){ const cand = vz.slice(0,4) + f.slice(4); if(!isNaN(Date.parse(cand)) && vecinas.some(x => diasEntre(cand, x) <= 3)) return { f:cand, fix:true }; } }
+    return { f: a || b, fix:true };
+  });
+}
+function parseHora(v){
+  if(v == null || v === '') return null;
+  if(typeof v === 'number'){ if(v > 0 && v < 1) return Math.round(v*24) % 24; return Math.round(v) % 24; }
+  const m = String(v).match(/(\d{1,2})/); return m ? Number(m[1]) % 24 : null;
+}
+const TURNO_N = { manana:'Mañana', tarde:'Tarde', noche:'Noche' };
+function normCtl(v){ const s = normHeader(v); return s === 'SI' || s === 'NO' || s === 'BIEN' || s === 'MAL' || s === 'MODIFICADO' ? s : (s ? capWords(String(v).trim()) : ''); }
+function mapDefecto(h){
+  const k = normKey(h); if(!k) return null;
+  const exact = DEFECTOS.find(d => normKey(d) === k); if(exact) return exact;
+  if(ALIAS_DEFECTOS[k]) return ALIAS_DEFECTOS[k];
+  return capWords(String(h).trim());
+}
+function parseWorkbook(wb){
+  for(const name of wb.SheetNames){
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header:1, raw:true, defval:null, blankrows:false });
+    let hi = -1;
+    for(let i = 0; i < Math.min(8, rows.length); i++){ const hs = (rows[i]||[]).map(normHeader); if(hs.includes('FECHA') && hs.includes('AUXILIAR')){ hi = i; break; } }
+    if(hi < 0) continue;
+    const H = rows[hi].map(normHeader); const raw = rows[hi];
+    const colMap = []; let seenTono = false; let defStart = H.indexOf('DEFECTOS'); if(defStart < 0) defStart = H.indexOf('OBSERVACION');
+    H.forEach((h, c) => {
+      if(MAP_FIJO[h]){ colMap[c] = { f: MAP_FIJO[h] }; return; }
+      if(h.startsWith('TONO') && h.includes('COD')){ colMap[c] = { f:'tono' }; return; }
+      if(h === 'TONO'){ colMap[c] = { f: seenTono ? 'ctlTono' : 'ctlTono' }; seenTono = true; return; }
+      if(!h && c > 0 && H[c-1] === 'CALIDAD'){ colMap[c] = { f:'tono' }; return; }
+      if(h && defStart >= 0 && c > defStart){ colMap[c] = { def: mapDefecto(raw[c]), label: String(raw[c]).trim() }; }
+    });
+    const planillaCols = colMap.filter(m => m && m.def).map(m => ({ key:m.def, label:m.label }));
+    return { sheet:name, rows: rows.slice(hi+1), colMap, planillaCols };
+  }
+  return null;
+}
+function rowsToRecords(parsed, desde){
+  const out = []; const st = { leidas:0, sinFecha:0, viejas:0, corregidas:0, fechasCorregidas:0, validas:0, min:null, max:null, porMes:{} };
+  const ocurr = {};
+  const fechas = fechasConVecinas(parsed);
+  parsed.rows.forEach((row, ri) => {
+    if(!row || !row.some(v => v != null && v !== '')) return;
+    st.leidas++;
+    const r = { defectos:{} };
+    parsed.colMap.forEach((m, c) => {
+      if(!m) return; const v = row[c]; if(v == null || v === '') return;
+      if(m.def){ const n = Number(v); if(!isNaN(n) && n > 0) r.defectos[m.def] = (r.defectos[m.def]||0) + Math.round(n); return; }
+      r[m.f] = v;
+    });
+    const fx = fechas[ri]; const fecha = fx && fx.f; if(!fecha){ st.sinFecha++; return; }
+    if(desde && fecha < desde){ st.viejas++; return; }
+    if(fx.fix) st.fechasCorregidas++;
+    st.porMes[fecha.slice(0,7)] = (st.porMes[fecha.slice(0,7)]||0) + 1;
+    // Filas viejas con TURNO y AUXILIAR invertidos
+    let turno = String(r.turno||'').trim(), aux = String(r.auxiliar||'').trim();
+    if(!TURNO_N[normKey(turno)] && TURNO_N[normKey(aux)]){ const t = turno; turno = aux; aux = t; st.corregidas++; }
+    const rec = {
+      hora: parseHora(r.hora) ?? 0, linea: String(r.linea==null?'':r.linea).trim(), turno: TURNO_N[normKey(turno)] || capWords(turno),
+      producto: String(r.producto||'').trim(), formato: String(r.formato||'').trim().toLowerCase().replace(/\s/g,''), terminacion: String(r.terminacion||'').trim(),
+      calidad: String(r.calidad||'').trim().toLowerCase(), tono: String(r.tono==null?'':r.tono).trim(), lote: String(r.lote==null?'':r.lote).trim(),
+      clasificadora: String(r.clasificadora||'').trim(), auxiliar: aux, cantidad: Math.max(1, parseInt(r.cantidad,10)||1),
+      ctlTono: normCtl(r.ctlTono), m1: normCtl(r.m1), m2: normCtl(r.m2), reclasificar: normCtl(r.reclasificar), planar: normCtl(r.planar), calibre: normCtl(r.calibre),
+      obs: String(r.obs==null?'':r.obs).trim(), defectos: r.defectos, origen:'planilla'
+    };
+    if(r.defCol != null){ const n = Number(r.defCol); if(!isNaN(n) && n > 0 && !sumDef(rec)) rec.defectos['Sin detalle'] = Math.round(n); else if(isNaN(n) && String(r.defCol).trim()) rec.obs = (rec.obs ? rec.obs + ' · ' : '') + String(r.defCol).trim(); }
+    const firma = fecha + '|' + JSON.stringify(rec);
+    ocurr[firma] = (ocurr[firma]||0) + 1;
+    rec.id = 'p' + cyrb53(firma) + '_' + ocurr[firma];
+    rec.creado = 0; rec.fecha = fecha;
+    out.push(rec); st.validas++;
+    if(!st.min || fecha < st.min) st.min = fecha; if(!st.max || fecha > st.max) st.max = fecha;
+  });
+  return { recs: out, st };
+}
+function buildDatos(){
+  $('dFile').addEventListener('change', async () => {
+    const file = $('dFile').files[0]; if(!file) return;
+    $('dPreview').innerHTML = '<span class="muted">Leyendo ' + esc(file.name) + '…</span>'; $('dSubir').classList.add('hidden');
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type:'array', cellDates:false });
+      const parsed = parseWorkbook(wb);
+      if(!parsed){ $('dPreview').innerHTML = '<span style="color:var(--red)">No encontré una hoja con encabezados FECHA y AUXILIAR.</span>'; return; }
+      S.importParsed = parsed; previewImport();
+    } catch(err){ console.error(err); $('dPreview').innerHTML = '<span style="color:var(--red)">No se pudo leer el archivo: ' + esc(err.message) + '</span>'; }
+  });
+  $('dSoloAnio').addEventListener('change', () => { if(S.importParsed) previewImport(); });
+  $('dSubir').onclick = subirImport;
+  $('dArchExport').onclick = () => { const v = viejos(); if(!v.list.length){ toast('No hay controles de más de 12 meses'); return; } exportXlsx(v.list, 'archivo_pallets_' + v.desde + '_a_' + v.hasta); $('dArchBorrar').disabled = false; };
+  $('dArchBorrar').onclick = async () => {
+    const v = viejos(); if(!v.fechas.length) return;
+    if(!(await askConfirm('Se van a quitar de la app ' + v.list.length + ' controles de ' + v.fechas.length + ' días (del ' + fmtFecha(v.desde) + ' al ' + fmtFecha(v.hasta) + ').\n\n¿Ya pegaste el Excel descargado en la planilla histórica?'))) return;
+    try { await Remote.archiveDays(v.fechas); toast('Listo: ' + v.fechas.length + ' días pasados al histórico'); $('dArchBorrar').disabled = true; }
+    catch(err){ toast('No se pudo archivar: ' + (err.code||err.message), true); }
+  };
+  $('lGuardar').onclick = async () => {
+    const split = id => uniqSorted($(id).value.split('\n'));
+    const cfg = { auxiliares: split('lAux'), clasificadoras: split('lClasif'), productos: split('lProd') };
+    Object.assign(S.config, cfg); lsSet('config', JSON.stringify(S.config));
+    try { await Remote.saveConfig(cfg); toast('Listas guardadas'); } catch(err){ toast('No se pudo guardar: ' + (err.code||err.message), true); }
+    rebuildDerived();
+  };
+  $('dResync').onclick = async () => {
+    if(!(await askConfirm('Esto borra la copia local de este dispositivo y vuelve a descargar todo el año (gasta unas ' + Math.max(1, Object.keys(S.dias).length) + ' lecturas). ¿Seguir?'))) return;
+    await Cache.clear(); S.dias = {}; lsSet('lastSync','0'); subscribe(); toast('Descargando…');
+  };
+}
+function previewImport(){
+  const desde = $('dSoloAnio').checked ? addDays(todayIso(), -RETENCION_DIAS) : null;
+  const { recs, st } = rowsToRecords(S.importParsed, desde);
+  S.importRecs = recs;
+  const dias = new Set(recs.map(r => r.fecha)).size;
+  const defCols = S.importParsed.planillaCols.length;
+  $('dPreview').innerHTML = '<div class="stat-list">' +
+    '<div><b>' + fmtN(st.leidas) + '</b>filas con datos en ' + esc(S.importParsed.sheet) + '</div>' +
+    '<div><b>' + fmtN(st.validas) + '</b>controles a subir</div>' +
+    '<div><b>' + fmtN(dias) + '</b>días → ' + fmtN(dias) + ' escrituras</div>' +
+    '<div><b>' + (st.min ? fmtFecha(st.min) + ' – ' + fmtFecha(st.max) : '—') + '</b>rango de fechas</div>' +
+    (st.viejas ? '<div><b>' + fmtN(st.viejas) + '</b>filas de más de 12 meses (quedan en la planilla)</div>' : '') +
+    (st.sinFecha ? '<div><b>' + fmtN(st.sinFecha) + '</b>filas sin fecha válida (se saltean)</div>' : '') +
+    (st.corregidas ? '<div><b>' + fmtN(st.corregidas) + '</b>filas con Turno/Auxiliar invertidos (corregidas)</div>' : '') +
+    (st.fechasCorregidas ? '<div><b>' + fmtN(st.fechasCorregidas) + '</b>fechas mal escritas, corregidas con las filas vecinas</div>' : '') +
+    '<div><b>' + defCols + '</b>columnas de defectos reconocidas</div></div>' +
+    (() => { // controles por mes del rango a subir: deja ver si falta algún mes en la planilla
+      const meses = []; if(st.min){ let m = st.min.slice(0,7); while(m <= st.max.slice(0,7)){ meses.push(m); const [y,mm] = m.split('-').map(Number); m = mm === 12 ? (y+1) + '-01' : y + '-' + pad(mm+1); } }
+      const faltan = meses.filter(m => !st.porMes[m]);
+      return meses.length ? '<div style="margin-top:12px; font-size:12px; line-height:1.9;"><b style="color:var(--text)">Controles por mes:</b> ' + meses.map(m => '<span class="tag ' + (st.porMes[m] ? (st.porMes[m] < 300 ? 'warn' : 'info') : 'bad') + '">' + m.slice(5) + '/' + m.slice(2,4) + ': ' + fmtN(st.porMes[m]||0) + '</span>').join(' ') +
+        (faltan.length ? '<div style="color:var(--amber); margin-top:6px;">Ojo: la planilla no tiene controles en ' + faltan.length + ' mes' + (faltan.length>1?'es':'') + ' de este rango.</div>' : '') + '</div>' : '';
+    })();
+  $('dSubir').classList.toggle('hidden', !recs.length || S.role !== 'operador');
+}
+async function subirImport(){
+  const recs = S.importRecs || []; if(!recs.length) return;
+  const byDay = {}; recs.forEach(r => { const f = r.fecha; const c = Object.assign({}, r); delete c.fecha; (byDay[f] = byDay[f] || { fecha:f, regs:{} }).regs[c.id] = c; });
+  const days = Object.values(byDay).sort((a,b) => a.fecha < b.fecha ? -1 : 1);
+  if(!(await askConfirm('Se van a subir ' + recs.length.toLocaleString('es-AR') + ' controles en ' + days.length + ' documentos (uno por día). ¿Seguir?'))) return;
+  $('dSubir').disabled = true; $('dProgWrap').classList.remove('hidden');
+  try {
+    await Remote.writeDays(days, (i, n) => { $('dProg').style.width = (100*i/n) + '%'; });
+    const pc = S.importParsed.planillaCols;
+    const cfg = { planillaCols: pc, auxiliares: uniqSorted((S.config.auxiliares||[]).concat(recs.map(r => r.auxiliar))), clasificadoras: uniqSorted((S.config.clasificadoras||[]).concat(recs.map(r => r.clasificadora))) };
+    Object.assign(S.config, cfg); lsSet('config', JSON.stringify(S.config));
+    await Remote.saveConfig(cfg);
+    toast('Importación completa: ' + days.length + ' días');
+  } catch(err){ console.error(err); toast('Error al subir: ' + (err.code||err.message), true); }
+  $('dSubir').disabled = false; setTimeout(() => $('dProgWrap').classList.add('hidden'), 1500);
+}
+function viejos(){
+  const corte = addDays(todayIso(), -RETENCION_DIAS);
+  const fechas = Object.keys(S.dias).filter(f => f < corte).sort();
+  const list = D.all.filter(r => r.fecha < corte);
+  return { fechas, list, desde: fechas[0], hasta: fechas[fechas.length-1], corte };
+}
+function renderDatos(){
+  const fechas = Object.keys(S.dias).sort();
+  const nRegs = D.all.length;
+  const bytes = fechas.reduce((s,f) => s + JSON.stringify(S.dias[f].regs).length, 0);
+  const maxDia = fechas.reduce((m,f) => Math.max(m, Object.keys(S.dias[f].regs).length), 0);
+  $('dStats').innerHTML =
+    '<div><b>' + fmtN(nRegs) + '</b>controles en la app</div>' +
+    '<div><b>' + fmtN(fechas.length) + '</b>días (documentos)</div>' +
+    '<div><b>' + (fechas.length ? fmtFecha(fechas[0]) + ' – ' + fmtFecha(fechas[fechas.length-1]) : '—') + '</b>rango</div>' +
+    '<div><b>' + fmt1(bytes/1048576) + ' MB</b>de datos (límite gratis: 1 GB)</div>' +
+    '<div><b>' + fmtN(maxDia) + '</b>controles en el día más cargado</div>' +
+    '<div><b>' + fmtN(S.lecturas) + '</b>lecturas de la base en esta sesión</div>';
+  const v = viejos();
+  $('dArchivoInfo').innerHTML = v.fechas.length ? 'Hay <b>' + fmtN(v.list.length) + ' controles</b> de ' + v.fechas.length + ' días anteriores al ' + fmtFecha(v.corte) + '.' : 'No hay controles de más de 12 meses: no hace falta archivar.';
+  $('dArchExport').disabled = !v.fechas.length; if(!v.fechas.length) $('dArchBorrar').disabled = true;
+  if(document.activeElement && document.activeElement.tagName !== 'TEXTAREA'){
+    $('lAux').value = (S.config.auxiliares||[]).join('\n'); $('lClasif').value = (S.config.clasificadoras||[]).join('\n'); $('lProd').value = (S.config.productos||[]).join('\n');
+  }
+  const last = Number(lsGet('lastSync',0));
+  $('dDevice').innerHTML = 'Copia local: <b>' + fmtN(fechas.length) + ' días</b>. Última sincronización con la base: <b>' + (last ? new Date(last).toLocaleString('es-AR') : 'nunca') + '</b>.' + (DEMO ? ' <b style="color:var(--amber)">Modo demostración.</b>' : '');
+  if(S.importParsed) $('dSubir').classList.toggle('hidden', !(S.importRecs||[]).length || S.role !== 'operador');
+}
+
+/* =====================================================================
+   Arranque
+   ===================================================================== */
+initForm(); buildCarga(); buildRegistros(); buildPanel(); buildDatos(); fillForm();
+if(DEMO){ $('demoNote').classList.remove('hidden'); setConn('demo'); }
+(function boot(){
+  const saved = lsGet('role','');
+  if(saved === 'panel'){ enter('panel'); return; }
+  if(DEMO){ if(saved === 'operador'){ enter('operador'); return; } showGate(); return; }
+  if(!auth){ showGate(); return; }
+  let first = true;
+  auth.onAuthStateChanged(u => {
+    if(u && first){ first = false; enter('operador'); return; }
+    first = false;
+    if(!u && S.role !== 'panel' && S.role !== 'operador') showGate();
+  });
+})();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){ try { navigator.serviceWorker.register('./sw.js').catch(()=>{}); } catch(e){} }
+</script>
+</body>
+</html>
