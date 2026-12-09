@@ -6,6 +6,19 @@ function cartSubtotal(){ return state.cart.reduce((s,l)=> s + (Number(l.cantidad
 function cartTotal(){ return state.cart.reduce((s,l)=> s + cartLineTotal(l), 0); }
 function cartDescuentoTotal(){ return cartSubtotal() - cartTotal(); }
 
+// Fecha elegida en "Nueva venta" (vacía = hoy), para poder cargar una venta que se olvidaron de
+// pasar en su momento. createdAt cae en el MISMO día elegido (a la hora actual) para que `fecha` y
+// `createdAt` coincidan siempre: el comprobante, el historial, los reportes por mes y el estado
+// de cuenta ordenan/muestran por uno u otro. Usa componentes en hora local (nunca toISOString).
+function ventaFechaElegida(){
+  const hoy = todayISO();
+  const f = state.ventaFecha || hoy;
+  if(f === hoy) return {fecha: hoy, createdAt: Date.now()};
+  const [y, m, d] = f.split('-').map(Number);
+  const n = new Date();
+  return {fecha: f, createdAt: new Date(y, m-1, d, n.getHours(), n.getMinutes(), n.getSeconds()).getTime()};
+}
+
 // Resuelve la marca/modelo final de una línea: si eligieron "Otra…" se usa lo que escribieron a mano.
 function resolverMarcaModelo(l){
   return {
@@ -108,6 +121,11 @@ function renderVentaNueva(){
           <label>Cliente</label>
           ${cliente ? `<div class="row2" style="align-items:center;"><div><b>${esc(cliente.nombre)}</b><div class="muted" style="font-size:12px;">${esc(cliente.telefono||'')}</div></div><button class="btn btn-sm" data-action="ventaQuitarCliente">Quitar</button></div>`
             : `<input id="vt_clienteSearch" placeholder="Buscar cliente… (vacío = consumidor final)" autocomplete="off"><div class="cart-search-results" id="vt_clienteResults" style="display:none;"></div>`}
+        </div>
+        <div class="field">
+          <label>Fecha de la venta</label>
+          <input id="vt_fecha" type="date" value="${state.ventaFecha||todayISO()}" max="${todayISO()}" data-change="ventaFecha">
+          ${state.ventaFecha && state.ventaFecha!==todayISO() ? `<div class="muted" style="font-size:11.5px; margin-top:4px;">Venta con fecha pasada: se carga en esa fecha. El N° de comprobante sigue siendo el próximo correlativo y el stock se descuenta hoy.</div>` : ''}
         </div>
         <div class="field">
           <label>Forma de pago</label>
@@ -377,6 +395,7 @@ async function editarVentaEjecutar(id){
   state.ventaCliente = v.clienteId;
   state.ventaFormaPago = v.formaPago;
   state.ventaMontoAbonado = v.formaPago==='parcial' ? Number(v.montoAbonado)||0 : 0;
+  state.ventaFecha = v.fecha || ''; // al corregir una venta se conserva su fecha original
   state.ventasTab = 'nueva';
   goSection('ventas');
   toast('Venta anulada. Corregí los datos y confirmá de nuevo.');
@@ -500,8 +519,10 @@ Object.assign(actions, {
     if(state.ventaFormaPago === 'cuenta corriente'){ montoAbonado = 0; saldoPendiente = total; }
     else if(state.ventaFormaPago === 'parcial'){ montoAbonado = Number(state.ventaMontoAbonado)||0; saldoPendiente = Math.max(0, total - montoAbonado); }
     if(saldoPendiente > 0 && !cliente){ toast('Para vender a cuenta corriente / parcial necesitás elegir un cliente.'); return; }
+    if(state.ventaFecha && (!/^\d{4}-\d{2}-\d{2}$/.test(state.ventaFecha) || state.ventaFecha > todayISO())){ toast('La fecha de la venta no puede ser futura.'); return; }
 
     withBusyButton(el, 'Guardando…', async () => {
+      const fh = ventaFechaElegida();
       const numero = nextNumero('venta');
       const ventaId = collectionRef('ventas').newId();
       const b = newBatch();
@@ -526,7 +547,7 @@ Object.assign(actions, {
       });
 
       const ventaData = {
-        numero, fecha: todayISO(),
+        numero, fecha: fh.fecha,
         clienteId: cliente ? cliente.id : null,
         clienteNombre: cliente ? cliente.nombre : 'Consumidor final',
         items: state.cart.map((l,i) => {
@@ -541,7 +562,7 @@ Object.assign(actions, {
           };
         }),
         subtotal, descuentoTotal, total, formaPago: state.ventaFormaPago, montoAbonado, saldoPendiente,
-        anulada:false, createdAt: Date.now()
+        anulada:false, createdAt: fh.createdAt
       };
       b.set('ventas', ventaId, ventaData);
 
@@ -568,11 +589,11 @@ Object.assign(actions, {
         if(l.sinStockFormaPago === 'cuenta corriente'){ compraMontoAbonado = 0; compraSaldoPendiente = compraTotal; }
         const compraId = collectionRef('compras').newId();
         b.set('compras', compraId, {
-          fecha: todayISO(), proveedorId: proveedor.id, proveedorNombre: proveedor.nombre,
+          fecha: fh.fecha, proveedorId: proveedor.id, proveedorNombre: proveedor.nombre,
           items: [Object.assign({productoId:resolvedProductoIds[i], descripcion:l.descripcion, cantidad:Number(l.cantidad), costoUnitario:Number(l.sinStockCosto)}, resolverMarcaModelo(l))],
           total: compraTotal, formaPago: l.sinStockFormaPago, montoAbonado: compraMontoAbonado, saldoPendiente: compraSaldoPendiente,
           origenOCR:false, sinStock:true, ventaVinculadaId: ventaId, nroFacturaProveedor:'',
-          anulada:false, createdAt: Date.now()
+          anulada:false, createdAt: fh.createdAt
         });
         if(compraSaldoPendiente > 0){
           b.update('proveedores', proveedor.id, {saldo:(Number(proveedor.saldo)||0) + compraSaldoPendiente});
@@ -582,7 +603,7 @@ Object.assign(actions, {
       markSaving();
       await b.commit(); doneSaving();
       bumpCounter('venta');
-      state.cart = []; state.ventaCliente = null; state.ventaFormaPago = 'contado'; state.ventaMontoAbonado = 0;
+      state.cart = []; state.ventaCliente = null; state.ventaFormaPago = 'contado'; state.ventaMontoAbonado = 0; state.ventaFecha = '';
       toast('Venta confirmada.' + (lineasSinStock.length ? ' Se generó la compra al proveedor por venta sin stock.' : ''));
       mostrarComprobante(Object.assign({id:ventaId}, ventaData), cliente);
     });
@@ -593,6 +614,7 @@ inputActions.ventaCantidad = (el) => { state.cart[Number(el.dataset.i)].cantidad
 inputActions.ventaPrecio = (el) => { state.cart[Number(el.dataset.i)].precioUnitario = Math.max(0, Number(el.value)||0); renderVentas(); };
 inputActions.ventaDescuento = (el) => { state.cart[Number(el.dataset.i)].descuentoPct = Math.min(100, Math.max(0, Number(el.value)||0)); renderVentas(); };
 inputActions.ventaFormaPago = (el) => { state.ventaFormaPago = el.value; renderVentas(); };
+inputActions.ventaFecha = (el) => { state.ventaFecha = el.value; renderVentaNueva(); };
 inputActions.ventaMontoAbonado = (el) => { state.ventaMontoAbonado = Number(el.value)||0; };
 inputActions.ventasHistBusqueda = (el) => { state.ventasHistBusqueda = el.value; renderVentasHistorial(); };
 inputActions.ventasHistRango = (el) => { state.reporteRango = el.value; renderVentasHistorial(); };
