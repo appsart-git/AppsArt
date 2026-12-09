@@ -177,6 +177,32 @@
   .toast.err{border-color:var(--red); color:var(--red);}
   .confirm-bg{position:fixed; inset:0; z-index:90; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:20px;}
   .confirm-box{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; max-width:440px; width:100%;}
+  #fichaBg{z-index:80;}
+  .ficha-box{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:18px 20px; max-width:620px; width:100%; max-height:88vh; overflow-y:auto; color-scheme:dark; scrollbar-width:thin; overscroll-behavior:contain;}
+  .ficha-head{display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:10px;}
+  .ficha-head h3{margin:0 0 2px; font-size:18px;}
+  .ficha-sec{font-size:11px; text-transform:uppercase; letter-spacing:.04em; font-weight:800; color:var(--text-muted); margin:16px 0 8px;}
+  .ficha-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px 14px;}
+  @media (min-width:560px){ .ficha-grid{grid-template-columns:repeat(3,1fr);} }
+  .ficha-grid span{display:block; font-size:11.5px; color:var(--text-muted);}
+  .ficha-grid b{font-size:14.5px; overflow-wrap:anywhere;}
+  .ficha-obs{white-space:pre-line; font-size:14.5px; line-height:1.45; overflow-wrap:anywhere;}
+  .ficha-def{display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--border); font-size:14.5px;}
+  .drill-bar{margin-top:14px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;}
+  .drill-bar b{font-size:15px;}
+  .tbl.recs tbody tr{cursor:pointer;}
+  .tbl.recs td.hall{white-space:normal; min-width:190px;} .tbl.recs td.wrap{min-width:150px; overflow-wrap:anywhere;}
+  .tbl.recs td.hall .tag{white-space:normal;}
+  @media (max-width:760px){
+    .tbl.recs thead{display:none;} .tbl.recs, .tbl.recs tbody{display:block;}
+    .tbl.recs tbody tr{display:block; padding:11px 0; border-bottom:1px solid var(--border);}
+    .tbl.recs tbody tr:last-child{border-bottom:none;}
+    .tbl.recs td{display:inline-block; border:none; padding:2px 10px 2px 0; white-space:normal;}
+    .tbl.recs td[data-l]:not(:empty)::before{content:attr(data-l) ' '; color:var(--text-muted); font-size:11.5px;}
+    .tbl.recs td.prod, .tbl.recs td.hall, .tbl.recs td.wrap, .tbl.recs td.acc{display:block; min-width:0;}
+    .tbl.recs td.prod{font-weight:700;} .tbl.recs td:empty, .tbl.recs td.wrap:empty{display:none;}
+    .tbl.recs td.acc{padding-top:7px;}
+  }
   .confirm-box p{margin:0 0 18px; font-size:14.5px; line-height:1.5; white-space:pre-line;}
 
   .app-footer{display:flex; flex-direction:column; align-items:center; gap:6px; padding:22px 14px calc(22px + env(safe-area-inset-bottom)); opacity:.85;}
@@ -310,8 +336,9 @@
 
 <!-- ===================== REGISTROS ===================== -->
 <section id="viewRegistros" class="hidden">
-  <div class="section-title">Buscar controles</div>
-  <div class="row filters">
+  <div class="card drill-bar hidden" id="rDrill"></div>
+  <div class="section-title" id="rBuscarTit">Buscar controles</div>
+  <div class="row filters" id="rFiltros">
     <div class="field"><label>Desde</label><input type="date" id="rDesde"></div>
     <div class="field"><label>Hasta</label><input type="date" id="rHasta"></div>
     <div class="field"><label>Línea</label><select id="rLinea"></select></div>
@@ -346,7 +373,8 @@
     mal hecho, pero si un auxiliar casi nunca encuentra nada mientras los demás sí, vale la pena revisarlo. <b>Pallets de 1ra con defectos</b>
     son los que la máquina dejó pasar como primera: es el indicador más directo de error de clasificación.
   </div>
-  <div class="chart-grid" style="margin-top:14px;">
+  <p class="muted" style="margin:14px 2px 0; font-size:12.5px">Tocá una barra de cualquier gráfico para ver el listado de esos controles.</p>
+  <div class="chart-grid" style="margin-top:10px;">
     <div class="chart-card wide"><h3>Pallets controlados en el tiempo</h3><p class="hint" id="hintTiempo">Barras: controles con y sin hallazgo · línea: % con hallazgo</p><div class="chart-box"><canvas id="chTiempo"></canvas></div></div>
     <div class="chart-card wide"><h3>Pallets rechazados (retenidos)</h3><p class="hint" id="hintRech">Barras: pallets rechazados · línea: % de los controlados</p><div class="chart-box"><canvas id="chRech"></canvas></div></div>
     <div class="chart-card"><h3>Por auxiliar</h3><p class="hint">Controles realizados y % con hallazgo</p><div class="chart-box tall"><canvas id="chAux"></canvas></div></div>
@@ -423,6 +451,8 @@
   <img src="./appsart-brand.png" alt="AppsArt">
 </footer>
 <div class="toast" id="toast"></div>
+<div class="confirm-bg hidden" id="fichaBg"><div class="ficha-box" role="dialog" aria-modal="true" aria-label="Datos del control" id="fichaBox"></div></div>
+
 <div class="confirm-bg hidden" id="confirmBg">
   <div class="confirm-box" role="dialog" aria-modal="true">
     <p id="confirmMsg"></p>
@@ -473,7 +503,7 @@ const CTL_BM = ['BIEN','MAL'];
 const CTL_BMM = ['BIEN','MODIFICADO','MAL'];
 /* Defectos del formulario (Hoja2), en el mismo orden. Son la clave guardada: no renombrar. */
 const DEFECTOS = [
-  'Cachado rectificadora','Mancha blanca','Borde pelado/raspado','Raya transversa/pulidora','Franjeado','Cachado',
+  'Cachado rectificadora','Mancha blanca','Borde pelado/raspado','Raya transversa/pulidora','Franjeado','Cachado','Cachado paletizado',
   'Despunte cocido/crudo','Biselado de rectificado','Gota de aceite/cubierta','Opaco','Despuntes','Gota de inkjet',
   'Grietas/agrietado','Ampollado','Raya de emergencia','Foliado','Suciedad pulida','Sobrecarga-lechoso',
   'Grumos de esmalte','Placas sin rectificar','Suciedad prensa','Grieta lateral','Placas rotas','Pinchazos/poros',
@@ -774,7 +804,9 @@ $('btnLogout').onclick = async () => { lsSet('role',''); if(auth && auth.current
 $('viewTabs').addEventListener('click', e => { const b = e.target.closest('.tab-chip'); if(b) showView(b.dataset.view); });
 
 function showView(v){
-  if(S.role === 'panel') v = 'panel';
+  // Solo Panel llega al listado únicamente tocando una barra (sin editar).
+  if(S.role === 'panel' && !(v === 'registros' && S.drill)) v = 'panel';
+  if(v !== 'registros' && !(v === 'carga' && S.editing)) S.drill = null;
   S.view = v; if(S.role === 'operador') lsSet('view', v);
   ['carga','registros','panel','datos'].forEach(n => $('view' + n.charAt(0).toUpperCase() + n.slice(1)).classList.toggle('hidden', n !== v));
   document.querySelectorAll('#viewTabs .tab-chip').forEach(b => b.classList.toggle('active', b.dataset.view === v));
@@ -932,18 +964,48 @@ function ctlTags(r){
   if(r.calibre === 'MAL') t.push('<span class="tag bad">Calibre MAL</span>'); else if(r.calibre === 'MODIFICADO') t.push('<span class="tag info">Calibre mod.</span>');
   return t.join('');
 }
+/* Todo lo que encontró el control, en etiquetas: controles con MAL y defectos con su cantidad. */
+function hallazgosHtml(r){
+  const d = r.defectos||{};
+  const defs = Object.keys(d).map(k => '<span class="tag warn">' + esc(k) + (d[k] > 1 ? ' ×' + d[k] : '') + '</span>').join('');
+  return (hallazgo(r) ? '' : '<span class="tag ok">Sin hallazgo</span>') + ctlTags(r) + defs;
+}
+function abrirFicha(fecha, id){
+  const r = S.dias[fecha] && S.dias[fecha].regs[id]; if(!r) return;
+  const v = x => x == null || x === '' ? '<span style="display:inline">—</span>' : esc(x);
+  const dato = (l, x) => '<div><span>' + l + '</span><b>' + v(x) + '</b></div>';
+  const ctl = (l, x) => '<div><span>' + l + '</span><b' + (x === 'MAL' ? ' style="color:var(--red)"' : x === 'MODIFICADO' ? ' style="color:var(--amber)"' : x === 'BIEN' ? ' style="color:var(--green)"' : '') + '>' + v(x) + '</b></div>';
+  const d = r.defectos||{}; const ks = Object.keys(d).sort((a,b) => d[b] - d[a]);
+  const botones = S.role === 'operador' ? '<button class="btn-danger" data-act="del" data-f="'+fecha+'" data-id="'+esc(id)+'">Borrar</button><button class="btn-ghost" data-act="edit" data-f="'+fecha+'" data-id="'+esc(id)+'">Editar</button>' : '';
+  $('fichaBox').innerHTML =
+    '<div class="ficha-head"><div><h3>' + esc(r.producto||'Control') + '</h3><div class="muted">' + fmtFecha(fecha) + ' · ' + pad(r.hora) + ' h</div></div><button class="btn-ghost sm" data-cerrar>✕ Cerrar</button></div>' +
+    '<div>' + (esRech(r) ? '<span class="tag bad">RECHAZADO (retenido)</span>' : '') + (hallazgo(r) ? '<span class="tag warn">Con hallazgo</span>' : '<span class="tag ok">Sin hallazgo</span>') + '</div>' +
+    '<div class="ficha-sec">Pallet</div><div class="ficha-grid">' + dato('Línea', r.linea) + dato('Turno', r.turno) + dato('Calidad', r.calidad) + dato('Formato', r.formato) + dato('Terminación', r.terminacion) + dato('Tono (código)', r.tono) + dato('Lote', r.lote) + dato('Cantidad de pallets', pallets(r)) + '</div>' +
+    '<div class="ficha-sec">Personas</div><div class="ficha-grid">' + dato('Clasificadora', r.clasificadora) + dato('Auxiliar', r.auxiliar) + '</div>' +
+    '<div class="ficha-sec">Controles</div><div class="ficha-grid">' + ctl('Tono', r.ctlTono) + ctl('1er muestreo', r.m1) + ctl('2do muestreo', r.m2) + ctl('Planar', r.planar) + ctl('Calibre', r.calibre) + dato('Rechazado', esRech(r) ? 'SI' : 'NO') + '</div>' +
+    '<div class="ficha-sec">Defectos encontrados' + (ks.length ? ' (' + fmtN(sumDef(r)) + ')' : '') + '</div>' + (ks.length ? ks.map(k => '<div class="ficha-def"><span>' + esc(k) + '</span><b>' + fmtN(d[k]) + '</b></div>').join('') : '<div class="muted">Ninguno</div>') +
+    '<div class="ficha-sec">Observación</div><div class="ficha-obs">' + (r.obs ? esc(r.obs) : '<span class="muted">Sin observaciones</span>') + '</div>' +
+    '<div class="ficha-sec">Carga</div><div class="muted" style="font-size:13px">' + (r.origen === 'planilla' ? 'Importado de la planilla Excel' : r.origen === 'demo' ? 'Dato de demostración' : 'Cargado en la app' + (r.creado ? ' el ' + new Date(r.creado).toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short' }) : '')) + '</div>' +
+    (botones ? '<div class="row" style="justify-content:flex-end; margin-top:18px;">' + botones + '</div>' : '');
+  $('fichaBg').classList.remove('hidden'); $('fichaBox').scrollTop = 0;
+}
+function cerrarFicha(){ $('fichaBg').classList.add('hidden'); }
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && $('confirmBg').classList.contains('hidden')) cerrarFicha(); });
 function recordsTable(list, opts){
   opts = opts || {};
   if(!list.length) return '<p class="muted" style="margin:0">'+(opts.empty||'No hay controles.')+'</p>';
   const canEdit = S.role === 'operador';
-  return '<table class="tbl"><thead><tr>' + (opts.fecha ? '<th>Fecha</th>' : '') + '<th>Hora</th><th>Línea</th><th>Producto</th><th>Cal.</th><th>Tono</th><th>Lote</th><th>Clasificadora</th><th>Auxiliar</th><th>Resultado</th><th>Defectos</th><th>Obs.</th>' + (canEdit ? '<th></th>' : '') + '</tr></thead><tbody>' +
-    list.map(r => '<tr>' + (opts.fecha ? '<td>'+fmtFecha(r.fecha)+'</td>' : '') + '<td>'+pad(r.hora)+' h</td><td>'+esc(r.linea)+'</td><td>'+esc(r.producto)+' <span class="muted" style="font-size:11px">'+esc(r.formato||'')+'</span></td><td>'+esc(r.calidad)+'</td><td>'+esc(r.tono)+'</td><td>'+esc(r.lote)+'</td><td>'+esc(r.clasificadora)+'</td><td>'+esc(r.auxiliar)+'</td><td>' +
-      (hallazgo(r) ? '<span class="tag warn">Hallazgo</span>' : '<span class="tag ok">OK</span>') + ctlTags(r) + '</td><td class="wrap">'+defResumen(r)+'</td><td class="wrap">'+esc(r.obs||'')+'</td>' +
-      (canEdit ? '<td><button class="btn-ghost sm" data-act="edit" data-f="'+r.fecha+'" data-id="'+esc(r.id)+'">Editar</button> <button class="btn-danger sm" data-act="del" data-f="'+r.fecha+'" data-id="'+esc(r.id)+'">Borrar</button></td>' : '') + '</tr>').join('') +
+  return '<table class="tbl recs"><thead><tr>' + (opts.fecha ? '<th>Fecha</th>' : '') + '<th>Hora</th><th>Línea</th><th>Producto</th><th>Hallazgos</th><th>Observaciones</th><th>Auxiliar</th><th>Clasificadora</th><th>Cal.</th><th>Tono</th><th>Lote</th>' + (canEdit ? '<th></th>' : '') + '</tr></thead><tbody>' +
+    list.map(r => '<tr data-ver data-f="'+r.fecha+'" data-id="'+esc(r.id)+'">' + (opts.fecha ? '<td>'+fmtFecha(r.fecha)+'</td>' : '') + '<td>'+pad(r.hora)+' h</td><td data-l="Línea">'+esc(r.linea)+'</td><td class="prod">'+esc(r.producto)+' <span class="muted" style="font-size:11px">'+esc(r.formato||'')+'</span></td>' +
+      '<td class="hall">'+hallazgosHtml(r)+'</td><td class="wrap" data-l="Obs.:">'+esc(r.obs||'')+'</td><td data-l="Auxiliar">'+esc(r.auxiliar)+'</td><td data-l="Clasif.">'+esc(r.clasificadora)+'</td><td data-l="Cal.">'+esc(r.calidad)+'</td><td data-l="Tono">'+esc(r.tono)+'</td><td data-l="Lote">'+esc(r.lote)+'</td>' +
+      (canEdit ? '<td class="acc"><button class="btn-ghost sm" data-act="edit" data-f="'+r.fecha+'" data-id="'+esc(r.id)+'">Editar</button> <button class="btn-danger sm" data-act="del" data-f="'+r.fecha+'" data-id="'+esc(r.id)+'">Borrar</button></td>' : '') + '</tr>').join('') +
     '</tbody></table>';
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('button[data-act]'); if(!b) return;
+  if(e.target === $('fichaBg') || e.target.closest('[data-cerrar]')){ cerrarFicha(); return; }
+  const b = e.target.closest('button[data-act]');
+  if(!b){ const tr = e.target.closest('tr[data-ver]'); if(tr && !String(getSelection())) abrirFicha(tr.dataset.f, tr.dataset.id); return; }
+  cerrarFicha();
   if(b.dataset.act === 'edit') startEdit(b.dataset.f, b.dataset.id);
   if(b.dataset.act === 'del') borrarControl(b.dataset.f, b.dataset.id);
 });
@@ -964,15 +1026,37 @@ function buildRegistros(){
   ['rDesde','rHasta','rLinea','rAuxiliar','rClasificadora','rResultado'].forEach(id => $(id).addEventListener('change', () => { S.regLimit = 200; renderRegistros(); }));
   let tt; $('rTexto').addEventListener('input', () => { clearTimeout(tt); tt = setTimeout(() => { S.regLimit = 200; renderRegistros(); }, 250); });
   $('rMas').onclick = () => { S.regLimit += 300; renderRegistros(); };
-  $('rExport').onclick = () => exportXlsx(filtrarRegistros(), 'controles_pallets_' + $('rDesde').value + '_a_' + $('rHasta').value);
+  $('rDrill').onclick = e => {
+    const b = e.target.closest('button'); if(!b || !S.drill) return;
+    if(b.dataset.d === 'volver'){ const y = S.drill.y; showView('panel'); window.scrollTo(0, y); return; }
+    if(b.dataset.d === 'todos') S.drill = null; else S.drill.res = b.dataset.res;
+    S.regLimit = 200; renderRegistros();
+  };
+  $('rExport').onclick = () => exportXlsx(filtrarRegistros(), S.drill ? 'controles_pallets_' + $('pDesde').value + '_a_' + $('pHasta').value :filtrarRegistros(), 'controles_pallets_' + $('rDesde').value + '_a_' + $('rHasta').value);
+}
+/* Listado que sale de tocar una barra del Panel: mismos filtros del Panel + los casos de esa barra. */
+function verBarra(titulo, test, res){
+  if(!panelRecords().some(r => test(r) && (!res || (res === 'hall') === hallazgo(r)))) return;
+  S.drill = { y: window.scrollY, titulo, test, res: res || '', seg: res != null }; S.regLimit = 200;
+  showView('registros'); window.scrollTo(0,0);
+}
+function renderDrill(){
+  const d = S.drill;
+  $('rDrill').classList.toggle('hidden', !d); $('rFiltros').classList.toggle('hidden', !!d); $('rBuscarTit').classList.toggle('hidden', !!d);
+  if(!d) return;
+  $('rDrill').innerHTML = '<div><b>' + esc(d.titulo) + '</b><div class="muted" style="font-size:12.5px">' + fmtFecha($('pDesde').value) + ' al ' + fmtFecha($('pHasta').value) + ' · con los filtros del Panel</div></div>' +
+    (d.seg ? '<div class="chips">' + [['','Toda la barra'],['hall','Con hallazgo'],['ok','Sin hallazgo']].map(([k,l]) => '<button type="button" data-res="'+k+'" class="'+(d.res === k ? 'active' : '')+'">'+l+'</button>').join('') + '</div>' : '') +
+    '<div class="row"><button class="btn-ghost sm" data-d="volver">← Volver al Panel</button>' + (S.role === 'operador' ? '<button class="btn-ghost sm" data-d="todos">✕ Ver todos</button>' : '') + '</div>';
 }
 function filtrarRegistros(){
+  if(S.drill) return panelRecords().filter(r => S.drill.test(r) && (!S.drill.res || (S.drill.res === 'hall') === hallazgo(r)));
   const de = $('rDesde').value || '0000', ha = $('rHasta').value || '9999', li = $('rLinea').value, au = $('rAuxiliar').value, cl = $('rClasificadora').value, rs = $('rResultado').value, tx = normKey($('rTexto').value);
   return D.all.filter(r => r.fecha >= de && r.fecha <= ha && (!li || r.linea === li) && (!au || r.auxiliar === au) && (!cl || r.clasificadora === cl) &&
     (!rs || (rs === 'hall' ? hallazgo(r) : rs === 'ok' ? !hallazgo(r) : esRech(r))) &&
     (!tx || normKey([r.producto, r.lote, r.obs, r.tono, defResumen(r)].join(' ')).includes(tx)));
 }
 function renderRegistros(){
+  renderDrill();
   fillSelect($('rAuxiliar'), D.aux); fillSelect($('rClasificadora'), D.clasif, 'Todas');
   const list = filtrarRegistros(); const hall = list.filter(hallazgo).length;
   $('rCount').textContent = list.length.toLocaleString('es-AR') + ' controles · ' + hall.toLocaleString('es-AR') + ' con hallazgo (' + fmtPct(pct(hall, list.length)) + ')';
@@ -1044,6 +1128,22 @@ const totalesPlugin = {
   }
 };
 Chart.register(totalesPlugin);
+/* Tocar una barra → listado de esos controles. drills[idDelCanvas] = { tit: i => texto, test: i => (control => bool), seg: separa con/sin hallazgo }.
+   Justo sobre la barra se respeta el color tocado; arriba de una barra chica (o en el espacio vacío de su columna) toma la barra entera. */
+const drills = {};
+function barraEn(chart, e){
+  const a = chart.chartArea; if(!a || e.x < a.left || e.x > a.right || e.y < a.top || e.y > a.bottom) return null;
+  const esBarra = x => (chart.data.datasets[x.datasetIndex].type || chart.config.type) === 'bar';
+  const p = chart.getElementsAtEventForMode(e, 'point', { intersect:true }, false).find(esBarra);
+  if(p) return { i:p.index, ds:p.datasetIndex };
+  const q = chart.getElementsAtEventForMode(e, 'index', { intersect:false, axis: chart.options.indexAxis === 'y' ? 'y' : 'x' }, false).find(esBarra);
+  return q && chart.data.datasets.some((d, k) => (d.type || chart.config.type) === 'bar' && Number(d.data[q.index])) ? { i:q.index, ds:null } : null;
+}
+Chart.defaults.onClick = (e, els, chart) => {
+  const d = drills[chart.canvas.id]; const b = d && barraEn(chart, e); if(!b) return;
+  verBarra(d.tit(b.i), d.test(b.i), d.seg ? (b.ds === 0 ? 'ok' : b.ds === 1 ? 'hall' : '') : undefined);
+};
+Chart.defaults.onHover = (e, els, chart) => { chart.canvas.style.cursor = drills[chart.canvas.id] && barraEn(chart, e) ? 'pointer' : ''; };
 function comboChart(id, labels, okData, hallData, pctData, opts){
   destroyChart(id); opts = opts || {};
   const horizontal = !!opts.horizontal;
@@ -1095,6 +1195,9 @@ function renderPanel(){
   const labT = keysT.map(k => gran === 'dia' ? fmtFechaCorta(k) : gran === 'mes' ? k.slice(5,7) + '/' + k.slice(2,4) : 'sem ' + fmtFechaCorta(k));
   $('hintTiempo').textContent = 'Por ' + (gran === 'dia' ? 'día' : gran) + ' · barras: pallets con y sin hallazgo · línea: % con hallazgo';
   comboChart('chTiempo', labT, keysT.map(k => byT.get(k) ? byT.get(k).n - byT.get(k).hall : 0), keysT.map(k => byT.get(k) ? byT.get(k).hall : 0), keysT.map(k => byT.get(k) ? pct(byT.get(k).hall, byT.get(k).n) : null));
+  const titT = i => gran === 'dia' ? 'Día ' + fmtFecha(keysT[i]) : gran === 'mes' ? 'Mes ' + labT[i] : 'Semana del ' + fmtFecha(keysT[i]);
+  drills.chTiempo = { seg:true, tit: titT, test: i => r => keyT(r) === keysT[i] };
+  drills.chRech = { tit: i => 'Rechazados · ' + titT(i), test: i => r => esRech(r) && keyT(r) === keysT[i] };
   $('hintRech').textContent = 'Por ' + (gran === 'dia' ? 'día' : gran) + ' · ' + fmtN(rech) + ' rechazados en el período · barras: pallets rechazados · línea: % de los controlados';
   const rechData = keysT.map(k => byT.get(k) ? byT.get(k).rech : 0), rechPct = keysT.map(k => byT.get(k) ? pct(byT.get(k).rech, byT.get(k).n) : null);
   destroyChart('chRech');
@@ -1111,19 +1214,27 @@ function renderPanel(){
   const cx = agg(list, r => r.clasificadora).sort((a,b) => b.n - a.n).slice(0, 20);
   comboChart('chClasif', cx.map(a => a.k), cx.map(a => a.n - a.hall), cx.map(a => a.hall), cx.map(a => pct(a.hall, a.n)), { horizontal:true });
 
+  drills.chAux = { seg:true, tit: i => 'Auxiliar: ' + ax[i].k, test: i => r => r.auxiliar === ax[i].k };
+  drills.chClasif = { seg:true, tit: i => 'Clasificadora: ' + cx[i].k, test: i => r => r.clasificadora === cx[i].k };
+
   // --- Por hora (orden de jornada: 6 → 5)
   const hx = new Map(agg(list, r => String(r.hora)).map(a => [a.k, a]));
   const horasOrd = []; for(let i=0;i<24;i++) horasOrd.push(String((i+6)%24));
   comboChart('chHora', horasOrd.map(h => pad(h) + 'h'), horasOrd.map(h => hx.get(h) ? hx.get(h).n - hx.get(h).hall : 0), horasOrd.map(h => hx.get(h) ? hx.get(h).hall : 0), horasOrd.map(h => hx.get(h) ? pct(hx.get(h).hall, hx.get(h).n) : null));
+
+  drills.chHora = { seg:true, tit: i => 'Hora: ' + pad(horasOrd[i]) + ' h', test: i => r => String(r.hora) === horasOrd[i] };
 
   // --- Por línea
   const lx = new Map(agg(list, r => r.linea).map(a => [a.k, a]));
   const lineas = LINEAS.filter(l => lx.has(l)).concat([...lx.keys()].filter(l => !LINEAS.includes(l)));
   comboChart('chLinea', lineas.map(l => 'L' + l), lineas.map(l => lx.get(l).n - lx.get(l).hall), lineas.map(l => lx.get(l).hall), lineas.map(l => pct(lx.get(l).hall, lx.get(l).n)));
 
+  drills.chLinea = { seg:true, tit: i => 'Línea ' + lineas[i], test: i => r => r.linea === lineas[i] };
+
   // --- Pareto
   const dm = new Map(); list.forEach(r => { const d = r.defectos||{}; for(const k in d) dm.set(k, (dm.get(k)||0) + (Number(d[k])||0)); });
   const par = [...dm.entries()].sort((a,b) => b[1]-a[1]).slice(0, 15); const tp = [...dm.values()].reduce((a,b)=>a+b,0); let acc = 0;
+  drills.chPareto = { tit: i => 'Defecto: ' + par[i][0], test: i => r => Number((r.defectos||{})[par[i][0]]) > 0 };
   destroyChart('chPareto');
   charts.chPareto = new Chart($('chPareto'), { data:{ labels: par.map(p => p[0]), datasets:[
     { type:'bar', label:'Piezas', data: par.map(p => p[1]), backgroundColor: C_HALL, order:2 },
@@ -1139,6 +1250,8 @@ function renderPanel(){
     ['Calibre MAL', cnt(r => r.calibre === 'MAL'), '#E15252']
   ];
   $('hintCtl').textContent = '% de controles con MAL o SI · además: Planar MODIFICADO ' + fmtPct(pct(cnt(r => r.planar === 'MODIFICADO'), tot)) + ', Calibre MODIFICADO ' + fmtPct(pct(cnt(r => r.calibre === 'MODIFICADO'), tot));
+  const ctlTests = [esRech, r => r.ctlTono === 'MAL', r => r.m1 === 'MAL', r => r.m2 === 'MAL', r => r.planar === 'MAL', r => r.calibre === 'MAL'];
+  drills.chCtl = { tit: i => ctlRows[i][0], test: i => ctlTests[i] };
   destroyChart('chCtl');
   charts.chCtl = new Chart($('chCtl'), { type:'bar', data:{ labels: ctlRows.map(c => c[0]), datasets:[{ label:'% de los controles', data: ctlRows.map(c => pct(c[1], tot)), backgroundColor: ctlRows.map(c => c[2]) }] },
     options:{ responsive:true, maintainAspectRatio:false, indexAxis:'y', layout:{ padding:{ right:78 } }, plugins:{ legend:{ display:false }, totales:{ fmt: (v, i) => fmtPct(v) + ' (' + fmtN(ctlRows[i][1]) + ')' }, tooltip:{ callbacks:{ label: it => fmtPct(it.raw) + ' (' + fmtN(ctlRows[it.dataIndex][1]) + ' pallets)' } } }, scales:{ x:{ beginAtZero:true, ticks:{ callback: v => v + '%' } } } } });
