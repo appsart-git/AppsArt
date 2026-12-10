@@ -130,7 +130,7 @@
   /* ---------- Panel ---------- */
   .kpi-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:12px 0;}
   .cal-grid{display:grid; grid-template-columns:1fr; gap:10px; margin:14px 0 0;}
-  @media (min-width:640px){ .cal-grid{grid-template-columns:repeat(3,1fr);} }
+  @media (min-width:640px){ .cal-grid{grid-template-columns:repeat(2,1fr);} }
   .cal-grid button{font:inherit; text-align:left; color:var(--text); background:var(--surface); border:2px solid var(--border); border-radius:var(--radius); padding:12px 14px; cursor:pointer;}
   .cal-grid button.active{border-color:var(--accent); background:var(--accent-soft);}
   .cal-grid b{display:block; font-size:15px; margin-bottom:3px;} .cal-grid span{font-size:12.5px; color:var(--text-muted);} .cal-grid i{font-style:normal; font-weight:800; color:var(--amber);} .cal-grid i.rojo{color:var(--red);}
@@ -379,13 +379,13 @@
   <div class="cal-grid" id="pCal"></div>
   <div class="kpi-grid" id="pKpis"></div>
   <div class="card explain" id="pExplain">
-    <b>Cómo leer el panel.</b> En amarillo van los <b>hallazgos</b>: pallets que la Qualitron clasificó mal. En un pallet <b>de 1ra</b> hay hallazgo si se
+    <b>Cómo leer el panel.</b> Los gráficos, indicadores y tablas son <b>solo de pallets de 1ra</b>. En amarillo van los <b>hallazgos</b>: pallets que la Qualitron clasificó mal. En un pallet <b>de 1ra</b> hay hallazgo si se
     encontraron piezas con fallas o el tono o algún muestreo dio MAL. En un pallet <b>de 2da</b> las fallas son lo esperado: hay hallazgo si aparecieron
     <b>piezas de 1ra</b>. En rojo van los pallets <b>rechazados</b> (retenidos), que también cuentan como hallazgo. Un control <b>sin hallazgo</b> confirma que la Qualitron clasificó bien ese pallet: no es un control
     mal hecho, pero si un auxiliar casi nunca encuentra nada mientras los demás sí, vale la pena revisarlo. <b>Pallets de 1ra con defectos</b>
     son los que la máquina dejó pasar como primera: es el indicador más directo de error de clasificación.
   </div>
-  <p class="muted" style="margin:14px 2px 0; font-size:12.5px">Tocá una barra de cualquier gráfico para ver el listado de esos controles.</p>
+  <p class="muted" style="margin:14px 2px 0; font-size:12.5px">Todos los gráficos son de pallets de 1ra. Tocá una barra para ver el listado de esos controles.</p>
   <div class="chart-grid" style="margin-top:10px;">
     <div class="chart-card wide"><h3>Pallets controlados en el tiempo</h3><p class="hint" id="hintTiempo">Barras: controles con y sin hallazgo · línea: % con hallazgo</p><div class="chart-box"><canvas id="chTiempo"></canvas></div></div>
     <div class="chart-card wide"><h3>Pallets rechazados (retenidos)</h3><p class="hint" id="hintRech">Barras: pallets rechazados · línea: % de los controlados</p><div class="chart-box"><canvas id="chRech"></canvas></div></div>
@@ -1068,21 +1068,21 @@ function buildRegistros(){
 }
 /* Listado que sale de tocar una barra del Panel: mismos filtros del Panel + los casos de esa barra. */
 const resOk = (r, res) => !res || (res === 'rech' ? esRech(r) : res === 'ok' ? !hallazgo(r) : hallazgo(r) && !esRech(r));
-function verBarra(titulo, test, res){
-  if(!panelRecords().some(r => test(r) && resOk(r, res))) return;
-  S.drill = { y: window.scrollY, titulo, test, res: res || '', seg: res != null }; S.regLimit = 200;
+function verBarra(titulo, test, res, ca){
+  if(!panelRecords(ca).some(r => test(r) && resOk(r, res))) return;
+  S.drill = { y: window.scrollY, ca: ca || S.pCal, titulo, test, res: res || '', seg: res != null }; S.regLimit = 200;
   showView('registros'); window.scrollTo(0,0);
 }
 function renderDrill(){
   const d = S.drill;
   $('rDrill').classList.toggle('hidden', !d); $('rFiltros').classList.toggle('hidden', !!d); $('rBuscarTit').classList.toggle('hidden', !!d);
   if(!d) return;
-  $('rDrill').innerHTML = '<div><b>' + esc(d.titulo) + '</b><div class="muted" style="font-size:12.5px">' + fmtFecha($('pDesde').value) + ' al ' + fmtFecha($('pHasta').value) + ' · ' + (S.pCal ? 'solo pallets de ' + S.pCal : 'pallets de 1ra y 2da') + ' · con los filtros del Panel</div></div>' +
+  $('rDrill').innerHTML = '<div><b>' + esc(d.titulo) + '</b><div class="muted" style="font-size:12.5px">' + fmtFecha($('pDesde').value) + ' al ' + fmtFecha($('pHasta').value) + ' · ' + 'solo pallets de ' + d.ca + ' · con los filtros del Panel</div></div>' +
     (d.seg ? '<div class="chips">' + [['','Toda la barra'],['rech','Rechazados'],['hall','Con hallazgo (no rechazados)'],['ok','Sin hallazgo']].map(([k,l]) => '<button type="button" data-res="'+k+'" class="'+(d.res === k ? 'active' : '')+'">'+l+'</button>').join('') + '</div>' : '') +
     '<div class="row"><button class="btn-ghost sm" data-d="volver">← Volver al Panel</button>' + (S.role === 'operador' ? '<button class="btn-ghost sm" data-d="todos">✕ Ver todos</button>' : '') + '</div>';
 }
 function filtrarRegistros(){
-  if(S.drill) return panelRecords().filter(r => S.drill.test(r) && resOk(r, S.drill.res));
+  if(S.drill) return panelRecords(S.drill.ca).filter(r => S.drill.test(r) && resOk(r, S.drill.res));
   const de = $('rDesde').value || '0000', ha = $('rHasta').value || '9999', li = $('rLinea').value, ca = $('rCalidad').value, au = $('rAuxiliar').value, cl = $('rClasificadora').value, rs = $('rResultado').value, tx = normKey($('rTexto').value);
   return D.all.filter(r => r.fecha >= de && r.fecha <= ha && (!li || r.linea === li) && (!ca || r.calidad === ca) && (!au || r.auxiliar === au) && (!cl || r.clasificadora === cl) &&
     (!rs || (rs === 'hall' ? hallazgo(r) : rs === 'ok' ? !hallazgo(r) : esRech(r))) &&
@@ -1106,11 +1106,11 @@ function buildPanel(){
   $('pRango').innerHTML = RANGOS.map(([k,l]) => '<button type="button" data-k="'+k+'">'+l+'</button>').join('');
   $('pRango').onclick = e => { const b = e.target.closest('button'); if(!b) return; setRango(b.dataset.k); renderPanel(); };
   fillSelect($('pLinea'), LINEAS, 'Todas'); fillSelect($('pTurno'), TURNOS);
-  S.pCal = lsGet('pcal', '1ra');
-  $('pCal').onclick = e => { const b = e.target.closest('button'); if(!b) return; S.pCal = b.dataset.c; lsSet('pcal', S.pCal); renderPanel(); };
+  S.pCal = '1ra';   // pedido del usuario: el Panel es solo de pallets de 1ra; los de 2da van en su tarjeta, que abre el listado
+  $('pCal').onclick = e => { const b = e.target.closest('button'); if(b) verBarra('Pallets de ' + b.dataset.c, () => true, '', b.dataset.c); };
   ['pDesde','pHasta'].forEach(id => $(id).addEventListener('change', () => { lsSet('rango',''); markRango(''); renderPanel(); }));
   ['pLinea','pTurno','pAuxiliar','pClasificadora','pProducto'].forEach(id => $(id).addEventListener('change', renderPanel));
-  $('pExport').onclick = () => exportXlsx(panelRecords(), 'controles_pallets_' + $('pDesde').value + '_a_' + $('pHasta').value);
+  $('pExport').onclick = () => exportXlsx(panelRecords(''), 'controles_pallets_' + $('pDesde').value + '_a_' + $('pHasta').value);
   setRango(lsGet('rango','30') || '30');
 }
 function setRango(k){
@@ -1212,21 +1212,16 @@ function renderPanel(){
   const no2 = list.filter(r => !es2da(r)); const tot1 = no2.reduce((s,r) => s + pallets(r), 0), hall1 = no2.reduce((s,r) => s + (hallazgo(r) ? pallets(r) : 0), 0);
   const defs = no2.reduce((s,r) => s + sumDef(r), 0);
   const resumenCal = ca => { const l = panelRecords(ca); const t = l.reduce((s,r) => s + pallets(r), 0), h = l.reduce((s,r) => s + (hallazgo(r) ? pallets(r) : 0), 0), z = l.reduce((s,r) => s + (esRech(r) ? pallets(r) : 0), 0); return { t, h, z }; };
-  $('pCal').innerHTML = [['1ra','Pallets de 1ra','con piezas falladas u otro hallazgo'],['2da','Pallets de 2da','con piezas de 1ra'],['','1ra y 2da juntas','con hallazgo']].map(([c,l,q]) => { const x = resumenCal(c);
-    return '<button type="button" data-c="'+c+'" class="'+(S.pCal === c ? 'active' : '')+'" aria-pressed="'+(S.pCal === c)+'"><b>'+l+'</b><span>'+fmtN(x.t)+' controlados · <i>'+fmtN(x.h)+' ('+fmtPct(pct(x.h,x.t))+')</i> '+q+(c !== '2da' || x.z ? ' · <i class="rojo">'+fmtN(x.z)+' rechazados ('+fmtPct(pct(x.z,x.t))+')</i>' : '')+'</span></button>'; }).join('');
+  $('pCal').innerHTML = [['1ra','Pallets de 1ra','con piezas falladas u otro hallazgo'],['2da','Pallets de 2da','con piezas de 1ra']].map(([c,l,q]) => { const x = resumenCal(c);
+    return '<button type="button" data-c="'+c+'" title="Ver el listado"><b>'+l+'</b><span>'+fmtN(x.t)+' controlados · <i>'+fmtN(x.h)+' ('+fmtPct(pct(x.h,x.t))+')</i> '+q+(c !== '2da' || x.z ? ' · <i class="rojo">'+fmtN(x.z)+' rechazados ('+fmtPct(pct(x.z,x.t))+')</i>' : '')+(c === '2da' ? ' · no entran en los gráficos' : '')+'</span></button>'; }).join('');
   const rech = list.reduce((s,r) => s + (esRech(r) ? pallets(r) : 0), 0);
   const l1 = list.filter(r => r.calidad === '1ra'); const n1 = l1.reduce((s,r)=>s+pallets(r),0); const d1 = l1.reduce((s,r)=>s+(sumDef(r)>0?pallets(r):0),0);
   const dias = new Set(list.map(r => r.fecha)).size;
   const horas = new Set(list.map(r => r.fecha + '|' + r.hora)).size;
   const auxs = new Set(list.map(r => r.auxiliar)).size;
   const kpi = (v,l,s,c) => '<div class="kpi-card '+(c||'')+'"><div class="v">'+v+'</div><div class="l">'+l+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>';
-  $('pKpis').innerHTML = S.pCal === '2da' ?
-    kpi(fmtN(tot), 'Pallets de 2da controlados', dias + ' día' + (dias===1?'':'s') + ' con control · ' + auxs + ' auxiliar' + (auxs===1?'':'es'), 'accent') +
-    kpi(fmtPct(pct(hall,tot)), 'Con hallazgo (piezas de 1ra)', fmtN(hall) + ' pallets', 'warn') +
-    kpi(fmtPct(pct(tot-hall,tot)), 'Todo de 2da (bien clasificados)', fmtN(tot-hall) + ' pallets', 'good') +
-    kpi(fmtN(list.reduce((s,r) => s + (Number(r.piezas1ra)||0), 0)), 'Piezas de 1ra encontradas', 'de los controles que lo tienen cargado')
-    :
-    kpi(fmtN(tot), 'Pallets controlados', dias + ' día' + (dias===1?'':'s') + ' con control · ' + auxs + ' auxiliar' + (auxs===1?'':'es'), 'accent') +
+  $('pKpis').innerHTML =
+    kpi(fmtN(tot), 'Pallets de 1ra controlados', dias + ' día' + (dias===1?'':'s') + ' con control · ' + auxs + ' auxiliar' + (auxs===1?'':'es'), 'accent') +
     kpi(dias ? fmt1(tot/dias) : '—', 'Promedio por día', horas ? fmt1(tot/horas) + ' por hora con control' : '') +
     kpi(fmtPct(pct(hall,tot)), 'Con hallazgo', fmtN(hall) + ' pallets', 'warn') +
     kpi(fmtPct(pct(tot-hall,tot)), 'Sin hallazgo (OK)', fmtN(tot-hall) + ' pallets', 'good') +
@@ -1330,8 +1325,8 @@ function renderPanel(){
 
   // --- Tabla de clasificadoras
   const cxAll = agg(list, r => r.clasificadora).sort((a,b) => b.n - a.n);
-  $('pTablaClasif').innerHTML = cxAll.length ? '<table class="tbl"><thead><tr><th>Clasificadora</th><th class="n">Pallets controlados</th><th class="n">% con hallazgo</th><th class="n">1ra con defectos</th><th class="n">2da con piezas de 1ra</th><th class="n">Defectos c/100</th><th class="n">Rechaz.</th></tr></thead><tbody>' +
-    cxAll.map(a => '<tr><td>'+esc(a.k)+'</td><td class="n">'+fmtN(a.n)+'</td><td class="n">'+fmtPct(pct(a.hall,a.n))+'</td><td class="n">'+(a.n1ra ? fmtN(a.def1ra)+' <span class="muted">('+fmtPct(pct(a.def1ra,a.n1ra))+')</span>' : '—')+'</td><td class="n">'+(a.n2da ? fmtN(a.mal2da)+' <span class="muted">('+fmtPct(pct(a.mal2da,a.n2da))+')</span>' : '—')+'</td><td class="n">'+c100(a)+'</td><td class="n">'+fmtN(a.rech)+'</td></tr>').join('') + '</tbody></table>'
+  $('pTablaClasif').innerHTML = cxAll.length ? '<table class="tbl"><thead><tr><th>Clasificadora</th><th class="n">Pallets controlados</th><th class="n">% con hallazgo</th><th class="n">1ra con defectos</th><th class="n">Defectos c/100</th><th class="n">Rechaz.</th></tr></thead><tbody>' +
+    cxAll.map(a => '<tr><td>'+esc(a.k)+'</td><td class="n">'+fmtN(a.n)+'</td><td class="n">'+fmtPct(pct(a.hall,a.n))+'</td><td class="n">'+(a.n1ra ? fmtN(a.def1ra)+' <span class="muted">('+fmtPct(pct(a.def1ra,a.n1ra))+')</span>' : '—')+'</td><td class="n">'+c100(a)+'</td><td class="n">'+fmtN(a.rech)+'</td></tr>').join('') + '</tbody></table>'
     : '<p class="muted" style="margin:0">Sin controles en el período.</p>';
 
   // --- Productos
