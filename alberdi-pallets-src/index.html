@@ -133,7 +133,7 @@
   @media (min-width:640px){ .cal-grid{grid-template-columns:repeat(3,1fr);} }
   .cal-grid button{font:inherit; text-align:left; color:var(--text); background:var(--surface); border:2px solid var(--border); border-radius:var(--radius); padding:12px 14px; cursor:pointer;}
   .cal-grid button.active{border-color:var(--accent); background:var(--accent-soft);}
-  .cal-grid b{display:block; font-size:15px; margin-bottom:3px;} .cal-grid span{font-size:12.5px; color:var(--text-muted);} .cal-grid i{font-style:normal; font-weight:800; color:var(--amber);}
+  .cal-grid b{display:block; font-size:15px; margin-bottom:3px;} .cal-grid span{font-size:12.5px; color:var(--text-muted);} .cal-grid i{font-style:normal; font-weight:800; color:var(--amber);} .cal-grid i.rojo{color:var(--red);}
   @media (min-width:640px){ .kpi-grid{grid-template-columns:repeat(4,1fr);} }
   .kpi-card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:13px 14px 11px;}
   .kpi-card .v{font-size:23px; font-weight:800; line-height:1.15;}
@@ -381,7 +381,7 @@
   <div class="card explain" id="pExplain">
     <b>Cómo leer el panel.</b> En amarillo van los <b>hallazgos</b>: pallets que la Qualitron clasificó mal. En un pallet <b>de 1ra</b> hay hallazgo si se
     encontraron piezas con fallas o el tono o algún muestreo dio MAL. En un pallet <b>de 2da</b> las fallas son lo esperado: hay hallazgo si aparecieron
-    <b>piezas de 1ra</b>. Un pallet <b>rechazado</b> (retenido) cuenta siempre. Un control <b>sin hallazgo</b> confirma que la Qualitron clasificó bien ese pallet: no es un control
+    <b>piezas de 1ra</b>. En rojo van los pallets <b>rechazados</b> (retenidos), que también cuentan como hallazgo. Un control <b>sin hallazgo</b> confirma que la Qualitron clasificó bien ese pallet: no es un control
     mal hecho, pero si un auxiliar casi nunca encuentra nada mientras los demás sí, vale la pena revisarlo. <b>Pallets de 1ra con defectos</b>
     son los que la máquina dejó pasar como primera: es el indicador más directo de error de clasificación.
   </div>
@@ -1067,8 +1067,9 @@ function buildRegistros(){
   $('rExport').onclick = () => exportXlsx(filtrarRegistros(), S.drill ? 'controles_pallets_' + $('pDesde').value + '_a_' + $('pHasta').value :filtrarRegistros(), 'controles_pallets_' + $('rDesde').value + '_a_' + $('rHasta').value);
 }
 /* Listado que sale de tocar una barra del Panel: mismos filtros del Panel + los casos de esa barra. */
+const resOk = (r, res) => !res || (res === 'rech' ? esRech(r) : res === 'ok' ? !hallazgo(r) : hallazgo(r) && !esRech(r));
 function verBarra(titulo, test, res){
-  if(!panelRecords().some(r => test(r) && (!res || (res === 'hall') === hallazgo(r)))) return;
+  if(!panelRecords().some(r => test(r) && resOk(r, res))) return;
   S.drill = { y: window.scrollY, titulo, test, res: res || '', seg: res != null }; S.regLimit = 200;
   showView('registros'); window.scrollTo(0,0);
 }
@@ -1077,11 +1078,11 @@ function renderDrill(){
   $('rDrill').classList.toggle('hidden', !d); $('rFiltros').classList.toggle('hidden', !!d); $('rBuscarTit').classList.toggle('hidden', !!d);
   if(!d) return;
   $('rDrill').innerHTML = '<div><b>' + esc(d.titulo) + '</b><div class="muted" style="font-size:12.5px">' + fmtFecha($('pDesde').value) + ' al ' + fmtFecha($('pHasta').value) + ' · ' + (S.pCal ? 'solo pallets de ' + S.pCal : 'pallets de 1ra y 2da') + ' · con los filtros del Panel</div></div>' +
-    (d.seg ? '<div class="chips">' + [['','Toda la barra'],['hall','Con hallazgo'],['ok','Sin hallazgo']].map(([k,l]) => '<button type="button" data-res="'+k+'" class="'+(d.res === k ? 'active' : '')+'">'+l+'</button>').join('') + '</div>' : '') +
+    (d.seg ? '<div class="chips">' + [['','Toda la barra'],['rech','Rechazados'],['hall','Con hallazgo (no rechazados)'],['ok','Sin hallazgo']].map(([k,l]) => '<button type="button" data-res="'+k+'" class="'+(d.res === k ? 'active' : '')+'">'+l+'</button>').join('') + '</div>' : '') +
     '<div class="row"><button class="btn-ghost sm" data-d="volver">← Volver al Panel</button>' + (S.role === 'operador' ? '<button class="btn-ghost sm" data-d="todos">✕ Ver todos</button>' : '') + '</div>';
 }
 function filtrarRegistros(){
-  if(S.drill) return panelRecords().filter(r => S.drill.test(r) && (!S.drill.res || (S.drill.res === 'hall') === hallazgo(r)));
+  if(S.drill) return panelRecords().filter(r => S.drill.test(r) && resOk(r, S.drill.res));
   const de = $('rDesde').value || '0000', ha = $('rHasta').value || '9999', li = $('rLinea').value, ca = $('rCalidad').value, au = $('rAuxiliar').value, cl = $('rClasificadora').value, rs = $('rResultado').value, tx = normKey($('rTexto').value);
   return D.all.filter(r => r.fecha >= de && r.fecha <= ha && (!li || r.linea === li) && (!ca || r.calidad === ca) && (!au || r.auxiliar === au) && (!cl || r.clasificadora === cl) &&
     (!rs || (rs === 'hall' ? hallazgo(r) : rs === 'ok' ? !hallazgo(r) : esRech(r))) &&
@@ -1178,7 +1179,7 @@ function barraEn(chart, e){
 }
 Chart.defaults.onClick = (e, els, chart) => {
   const d = drills[chart.canvas.id]; const b = d && barraEn(chart, e); if(!b) return;
-  verBarra(d.tit(b.i), d.test(b.i), d.seg ? (b.ds === 0 ? 'ok' : b.ds === 1 ? 'hall' : '') : undefined);
+  verBarra(d.tit(b.i), d.test(b.i), d.seg ? (b.ds === 0 ? 'ok' : b.ds === 1 ? 'hall' : b.ds === 2 ? 'rech' : '') : undefined);
 };
 Chart.defaults.onHover = (e, els, chart) => { chart.canvas.style.cursor = drills[chart.canvas.id] && barraEn(chart, e) ? 'pointer' : ''; };
 function comboChart(id, labels, okData, hallData, pctData, opts){
@@ -1186,15 +1187,17 @@ function comboChart(id, labels, okData, hallData, pctData, opts){
   const horizontal = !!opts.horizontal;
   const ds = [
     { type:'bar', label: S.pCal === '2da' ? 'Todo de 2da (bien clasificado)' : 'Sin hallazgo', data: okData, backgroundColor: C_OK, stack:'s', order:2 },
-    { type:'bar', label: S.pCal === '2da' ? 'Con piezas de 1ra' : 'Con hallazgo', data: hallData, backgroundColor: C_HALL, stack:'s', order:2 }
+    { type:'bar', label: S.pCal === '2da' ? 'Con piezas de 1ra' : 'Con hallazgo', data: hallData.map((v,i) => v - opts.rech[i]), backgroundColor: C_HALL, stack:'s', order:2 }
   ];
+  // Rechazados: parte roja de la barra (son hallazgos, por eso se descuentan del amarillo).
+  if(opts.rech.some(v => v)) ds.push({ type:'bar', label:'Rechazado', data: opts.rech, backgroundColor:'#E15252', stack:'s', order:2 });
   if(!horizontal) ds.push({ type:'line', label:'% con hallazgo', data: pctData, borderColor: C_LINE, backgroundColor: C_LINE, yAxisID:'y2', tension:.25, pointRadius: labels.length > 40 ? 0 : 2.5, order:1 });
   charts[id] = new Chart($(id), { data:{ labels, datasets: ds }, options:{
     responsive:true, maintainAspectRatio:false, indexAxis: horizontal ? 'y' : 'x', interaction:{ mode:'index', intersect:false },
     layout:{ padding: horizontal ? { right: 34 } : { top: 16 } },
     plugins:{ legend:{ position:'bottom', labels:{ boxWidth:12 } }, totales:{ max: 40 },
       tooltip:{ callbacks:{ afterBody: items => { const i = items[0].dataIndex; const t = (Number(okData[i])||0) + (Number(hallData[i])||0);
-        return ['Total: ' + fmtN(t)].concat(pctData[i] == null ? [] : ['% con hallazgo: ' + fmtPct(pctData[i])]); } } } },
+        return ['Total: ' + fmtN(t)].concat(pctData[i] == null ? [] : ['% con hallazgo: ' + fmtPct(pctData[i])], opts.rech[i] ? ['% rechazado: ' + fmtPct(pct(opts.rech[i], t))] : []); } } } },
     scales: horizontal ? { x:{ stacked:true, beginAtZero:true }, y:{ stacked:true, ticks:{ autoSkip:false } } }
       : { x:{ stacked:true, ticks:{ maxRotation:0, autoSkip:true } }, y:{ stacked:true, beginAtZero:true, title:{ display:true, text:'Pallets' } }, y2:{ position:'right', beginAtZero:true, suggestedMax: 50, grid:{ drawOnChartArea:false }, ticks:{ callback: v => v + '%' } } }
   }});
@@ -1208,9 +1211,9 @@ function renderPanel(){
   const hall = list.reduce((s,r) => s + (hallazgo(r) ? pallets(r) : 0), 0);
   const no2 = list.filter(r => !es2da(r)); const tot1 = no2.reduce((s,r) => s + pallets(r), 0), hall1 = no2.reduce((s,r) => s + (hallazgo(r) ? pallets(r) : 0), 0);
   const defs = no2.reduce((s,r) => s + sumDef(r), 0);
-  const resumenCal = ca => { const l = panelRecords(ca); const t = l.reduce((s,r) => s + pallets(r), 0), h = l.reduce((s,r) => s + (hallazgo(r) ? pallets(r) : 0), 0); return { t, h }; };
+  const resumenCal = ca => { const l = panelRecords(ca); const t = l.reduce((s,r) => s + pallets(r), 0), h = l.reduce((s,r) => s + (hallazgo(r) ? pallets(r) : 0), 0), z = l.reduce((s,r) => s + (esRech(r) ? pallets(r) : 0), 0); return { t, h, z }; };
   $('pCal').innerHTML = [['1ra','Pallets de 1ra','con piezas falladas u otro hallazgo'],['2da','Pallets de 2da','con piezas de 1ra'],['','1ra y 2da juntas','con hallazgo']].map(([c,l,q]) => { const x = resumenCal(c);
-    return '<button type="button" data-c="'+c+'" class="'+(S.pCal === c ? 'active' : '')+'" aria-pressed="'+(S.pCal === c)+'"><b>'+l+'</b><span>'+fmtN(x.t)+' controlados · <i>'+fmtN(x.h)+' ('+fmtPct(pct(x.h,x.t))+')</i> '+q+'</span></button>'; }).join('');
+    return '<button type="button" data-c="'+c+'" class="'+(S.pCal === c ? 'active' : '')+'" aria-pressed="'+(S.pCal === c)+'"><b>'+l+'</b><span>'+fmtN(x.t)+' controlados · <i>'+fmtN(x.h)+' ('+fmtPct(pct(x.h,x.t))+')</i> '+q+(c !== '2da' || x.z ? ' · <i class="rojo">'+fmtN(x.z)+' rechazados ('+fmtPct(pct(x.z,x.t))+')</i>' : '')+'</span></button>'; }).join('');
   const rech = list.reduce((s,r) => s + (esRech(r) ? pallets(r) : 0), 0);
   const l1 = list.filter(r => r.calidad === '1ra'); const n1 = l1.reduce((s,r)=>s+pallets(r),0); const d1 = l1.reduce((s,r)=>s+(sumDef(r)>0?pallets(r):0),0);
   const dias = new Set(list.map(r => r.fecha)).size;
@@ -1230,7 +1233,7 @@ function renderPanel(){
     kpi(fmtPct(pct(d1,n1)), 'Pallets de 1ra con defectos', fmtN(d1) + ' de ' + fmtN(n1) + ' de 1ra', d1 ? 'bad' : '') +
     kpi(tot1 ? fmt1(100*defs/tot1) : '—', 'Defectos cada 100 pallets', fmtN(defs) + ' piezas con defecto' + (S.pCal ? '' : ' · solo 1ra')) +
     kpi(hall1 ? fmt1(defs/hall1) : '—', 'Defectos por pallet con hallazgo', 'qué tan grave es cada hallazgo' + (S.pCal ? '' : ' · solo 1ra')) +
-    kpi(fmtN(rech), 'Pallets rechazados (retenidos)', fmtPct(pct(rech,tot)) + ' de los controlados', rech ? 'bad' : '');
+    kpi(fmtPct(pct(rech,tot)), 'Rechazados (retenidos)', fmtN(rech) + ' pallets de ' + fmtN(tot) + ' controlados', 'bad');
 
   // --- En el tiempo: agrupa por día, semana o mes según el largo del período
   const nd = Math.round((new Date(ha) - new Date(de)) / 864e5) + 1;
@@ -1240,7 +1243,7 @@ function renderPanel(){
   const keysT = []; if(gran === 'dia'){ for(let f = de; f <= ha; f = addDays(f,1)) keysT.push(f); } else { const s = new Set(); for(let f = de; f <= ha; f = addDays(f,1)) s.add(gran === 'mes' ? f.slice(0,7) : semanaDe(f)); keysT.push(...s); }
   const labT = keysT.map(k => gran === 'dia' ? fmtFechaCorta(k) : gran === 'mes' ? k.slice(5,7) + '/' + k.slice(2,4) : 'sem ' + fmtFechaCorta(k));
   $('hintTiempo').textContent = 'Por ' + (gran === 'dia' ? 'día' : gran) + (S.pCal === '2da' ? ' · amarillo: pallets de 2da con piezas de 1ra' : S.pCal === '1ra' ? ' · amarillo: pallets de 1ra con piezas falladas u otro hallazgo' : ' · barras: pallets con y sin hallazgo') + ' · línea: % con hallazgo';
-  comboChart('chTiempo', labT, keysT.map(k => byT.get(k) ? byT.get(k).n - byT.get(k).hall : 0), keysT.map(k => byT.get(k) ? byT.get(k).hall : 0), keysT.map(k => byT.get(k) ? pct(byT.get(k).hall, byT.get(k).n) : null));
+  comboChart('chTiempo', labT, keysT.map(k => byT.get(k) ? byT.get(k).n - byT.get(k).hall : 0), keysT.map(k => byT.get(k) ? byT.get(k).hall : 0), keysT.map(k => byT.get(k) ? pct(byT.get(k).hall, byT.get(k).n) : null), { rech: keysT.map(k => byT.get(k) ? byT.get(k).rech : 0) });
   const titT = i => gran === 'dia' ? 'Día ' + fmtFecha(keysT[i]) : gran === 'mes' ? 'Mes ' + labT[i] : 'Semana del ' + fmtFecha(keysT[i]);
   drills.chTiempo = { seg:true, tit: titT, test: i => r => keyT(r) === keysT[i] };
   drills.chRech = { tit: i => 'Rechazados · ' + titT(i), test: i => r => esRech(r) && keyT(r) === keysT[i] };
@@ -1256,9 +1259,9 @@ function renderPanel(){
 
   // --- Por auxiliar / clasificadora (horizontal, ordenadas por cantidad)
   const ax = agg(list, r => r.auxiliar).sort((a,b) => b.n - a.n);
-  comboChart('chAux', ax.map(a => a.k), ax.map(a => a.n - a.hall), ax.map(a => a.hall), ax.map(a => pct(a.hall, a.n)), { horizontal:true });
+  comboChart('chAux', ax.map(a => a.k), ax.map(a => a.n - a.hall), ax.map(a => a.hall), ax.map(a => pct(a.hall, a.n)), { horizontal:true, rech: ax.map(a => a.rech) });
   const cx = agg(list, r => r.clasificadora).sort((a,b) => b.n - a.n).slice(0, 20);
-  comboChart('chClasif', cx.map(a => a.k), cx.map(a => a.n - a.hall), cx.map(a => a.hall), cx.map(a => pct(a.hall, a.n)), { horizontal:true });
+  comboChart('chClasif', cx.map(a => a.k), cx.map(a => a.n - a.hall), cx.map(a => a.hall), cx.map(a => pct(a.hall, a.n)), { horizontal:true, rech: cx.map(a => a.rech) });
 
   drills.chAux = { seg:true, tit: i => 'Auxiliar: ' + ax[i].k, test: i => r => r.auxiliar === ax[i].k };
   drills.chClasif = { seg:true, tit: i => 'Clasificadora: ' + cx[i].k, test: i => r => r.clasificadora === cx[i].k };
@@ -1266,14 +1269,14 @@ function renderPanel(){
   // --- Por hora (orden de jornada: 6 → 5)
   const hx = new Map(agg(list, r => String(r.hora)).map(a => [a.k, a]));
   const horasOrd = []; for(let i=0;i<24;i++) horasOrd.push(String((i+6)%24));
-  comboChart('chHora', horasOrd.map(h => pad(h) + 'h'), horasOrd.map(h => hx.get(h) ? hx.get(h).n - hx.get(h).hall : 0), horasOrd.map(h => hx.get(h) ? hx.get(h).hall : 0), horasOrd.map(h => hx.get(h) ? pct(hx.get(h).hall, hx.get(h).n) : null));
+  comboChart('chHora', horasOrd.map(h => pad(h) + 'h'), horasOrd.map(h => hx.get(h) ? hx.get(h).n - hx.get(h).hall : 0), horasOrd.map(h => hx.get(h) ? hx.get(h).hall : 0), horasOrd.map(h => hx.get(h) ? pct(hx.get(h).hall, hx.get(h).n) : null), { rech: horasOrd.map(h => hx.get(h) ? hx.get(h).rech : 0) });
 
   drills.chHora = { seg:true, tit: i => 'Hora: ' + pad(horasOrd[i]) + ' h', test: i => r => String(r.hora) === horasOrd[i] };
 
   // --- Por línea
   const lx = new Map(agg(list, r => r.linea).map(a => [a.k, a]));
   const lineas = LINEAS.filter(l => lx.has(l)).concat([...lx.keys()].filter(l => !LINEAS.includes(l)));
-  comboChart('chLinea', lineas.map(l => 'L' + l), lineas.map(l => lx.get(l).n - lx.get(l).hall), lineas.map(l => lx.get(l).hall), lineas.map(l => pct(lx.get(l).hall, lx.get(l).n)));
+  comboChart('chLinea', lineas.map(l => 'L' + l), lineas.map(l => lx.get(l).n - lx.get(l).hall), lineas.map(l => lx.get(l).hall), lineas.map(l => pct(lx.get(l).hall, lx.get(l).n)), { rech: lineas.map(l => lx.get(l).rech) });
 
   drills.chLinea = { seg:true, tit: i => 'Línea ' + lineas[i], test: i => r => r.linea === lineas[i] };
 
