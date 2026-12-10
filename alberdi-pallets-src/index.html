@@ -118,6 +118,7 @@
   .tbl td.wrap{white-space:normal; min-width:160px;}
   .tbl tr:hover td{background:rgba(255,255,255,.02);}
   .tag{display:inline-block; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:20px; margin:1px 2px 1px 0;}
+  .tag.gris{background:rgba(139,146,160,.16); color:var(--text-muted);}
   .tag.ok{background:rgba(76,154,98,.18); color:var(--green);}
   .tag.bad{background:rgba(225,82,82,.16); color:var(--red);}
   .tag.warn{background:rgba(232,163,61,.16); color:var(--amber);}
@@ -128,6 +129,11 @@
 
   /* ---------- Panel ---------- */
   .kpi-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:12px 0;}
+  .cal-grid{display:grid; grid-template-columns:1fr; gap:10px; margin:14px 0 0;}
+  @media (min-width:640px){ .cal-grid{grid-template-columns:repeat(3,1fr);} }
+  .cal-grid button{font:inherit; text-align:left; color:var(--text); background:var(--surface); border:2px solid var(--border); border-radius:var(--radius); padding:12px 14px; cursor:pointer;}
+  .cal-grid button.active{border-color:var(--accent); background:var(--accent-soft);}
+  .cal-grid b{display:block; font-size:15px; margin-bottom:3px;} .cal-grid span{font-size:12.5px; color:var(--text-muted);} .cal-grid i{font-style:normal; font-weight:800; color:var(--amber);}
   @media (min-width:640px){ .kpi-grid{grid-template-columns:repeat(4,1fr);} }
   .kpi-card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:13px 14px 11px;}
   .kpi-card .v{font-size:23px; font-weight:800; line-height:1.15;}
@@ -314,6 +320,9 @@
         </div>
         <div class="field"><label>Observación</label><textarea id="fObs" rows="2" maxlength="300"></textarea></div>
       </div>
+      <div class="card hidden" id="boxPiezas1ra" style="margin-top:14px; border-color:var(--amber);">
+        <div class="field"><label>Piezas de 1ra encontradas en este pallet de 2da <span class="req">*</span></label><input id="fPiezas1ra" type="number" min="0" step="1" inputmode="numeric" placeholder="Si todas son de 2da, poné 0"></div>
+      </div>
       <div class="section-title">Defectos encontrados <span class="aside">tocá para sumar 1 · si no hay, grabá igual</span></div>
       <div class="def-grid" id="defGrid"></div>
       <div class="row" style="margin-top:10px;">
@@ -342,6 +351,7 @@
     <div class="field"><label>Desde</label><input type="date" id="rDesde"></div>
     <div class="field"><label>Hasta</label><input type="date" id="rHasta"></div>
     <div class="field"><label>Línea</label><select id="rLinea"></select></div>
+    <div class="field"><label>Calidad</label><select id="rCalidad"></select></div>
     <div class="field"><label>Auxiliar</label><select id="rAuxiliar"></select></div>
     <div class="field"><label>Clasificadora</label><select id="rClasificadora"></select></div>
     <div class="field"><label>Resultado</label><select id="rResultado"><option value="">Todos</option><option value="hall">Con hallazgo</option><option value="ok">Sin hallazgo</option><option value="rech">Rechazados (Reclasificar SI)</option></select></div>
@@ -361,15 +371,17 @@
     <div class="field"><label>Hasta</label><input type="date" id="pHasta"></div>
     <div class="field"><label>Línea</label><select id="pLinea"></select></div>
     <div class="field"><label>Turno</label><select id="pTurno"></select></div>
-    <div class="field"><label>Calidad</label><select id="pCalidad"></select></div>
+
     <div class="field"><label>Auxiliar</label><select id="pAuxiliar"></select></div>
     <div class="field"><label>Clasificadora</label><select id="pClasificadora"></select></div>
     <div class="field"><label>Producto</label><select id="pProducto"></select></div>
   </div>
+  <div class="cal-grid" id="pCal"></div>
   <div class="kpi-grid" id="pKpis"></div>
   <div class="card explain" id="pExplain">
-    <b>Cómo leer el panel.</b> Un control tiene <b>hallazgo</b> cuando encontró al menos un defecto, el tono o algún muestreo dio MAL,
-    o el pallet quedó <b>rechazado</b> (retenido; en la planilla, Reclasificar SI). Un control <b>sin hallazgo</b> confirma que la Qualitron clasificó bien ese pallet: no es un control
+    <b>Cómo leer el panel.</b> En amarillo van los <b>hallazgos</b>: pallets que la Qualitron clasificó mal. En un pallet <b>de 1ra</b> hay hallazgo si se
+    encontraron piezas con fallas o el tono o algún muestreo dio MAL. En un pallet <b>de 2da</b> las fallas son lo esperado: hay hallazgo si aparecieron
+    <b>piezas de 1ra</b>. Un pallet <b>rechazado</b> (retenido) cuenta siempre. Un control <b>sin hallazgo</b> confirma que la Qualitron clasificó bien ese pallet: no es un control
     mal hecho, pero si un auxiliar casi nunca encuentra nada mientras los demás sí, vale la pena revisarlo. <b>Pallets de 1ra con defectos</b>
     son los que la máquina dejó pasar como primera: es el indicador más directo de error de clasificación.
   </div>
@@ -379,7 +391,7 @@
     <div class="chart-card wide"><h3>Pallets rechazados (retenidos)</h3><p class="hint" id="hintRech">Barras: pallets rechazados · línea: % de los controlados</p><div class="chart-box"><canvas id="chRech"></canvas></div></div>
     <div class="chart-card"><h3>Por auxiliar</h3><p class="hint">Controles realizados y % con hallazgo</p><div class="chart-box tall"><canvas id="chAux"></canvas></div></div>
     <div class="chart-card"><h3>Por hora del día</h3><p class="hint">Cobertura del control y dónde aparecen más problemas</p><div class="chart-box tall"><canvas id="chHora"></canvas></div></div>
-    <div class="chart-card"><h3>Pareto de defectos</h3><p class="hint">Piezas con cada defecto · línea: % acumulado</p><div class="chart-box tall"><canvas id="chPareto"></canvas></div></div>
+    <div class="chart-card"><h3>Pareto de defectos</h3><p class="hint" id="hintPareto">Piezas con cada defecto · línea: % acumulado</p><div class="chart-box tall"><canvas id="chPareto"></canvas></div></div>
     <div class="chart-card"><h3>Por clasificadora</h3><p class="hint">Pallets controlados y % con hallazgo</p><div class="chart-box tall"><canvas id="chClasif"></canvas></div></div>
     <div class="chart-card"><h3>Por línea</h3><p class="hint">Pallets controlados y % con hallazgo</p><div class="chart-box"><canvas id="chLinea"></canvas></div></div>
     <div class="chart-card"><h3>Resultado de cada control</h3><p class="hint" id="hintCtl">% de controles con MAL o SI</p><div class="chart-box"><canvas id="chCtl"></canvas></div></div>
@@ -556,7 +568,13 @@ function uniqSorted(arr){ const m = new Map(); arr.forEach(v => { v = String(v||
 function sumDef(r){ let s = 0; const d = r.defectos||{}; for(const k in d) s += Number(d[k])||0; return s; }
 function pallets(r){ return Math.max(1, Number(r.cantidad)||1); }
 function esRech(r){ return r.reclasificar === 'SI' || !!r.rechazado; }   // rechazado = Reclasificar SI en la planilla
-function hallazgo(r){ return esRech(r) || sumDef(r) > 0 || r.ctlTono === 'MAL' || r.m1 === 'MAL' || r.m2 === 'MAL'; }
+function es2da(r){ return r.calidad === '2da'; }
+/* Pallet de 2da con piezas de 1ra. Si se cargó la cantidad (piezas1ra) manda esa; en los controles sin ese dato
+   (planilla histórica) se toma que las había cuando no se anotó ninguna falla. */
+function con1ra(r){ return es2da(r) && (r.piezas1ra != null && r.piezas1ra !== '' ? Number(r.piezas1ra) > 0 : sumDef(r) === 0); }
+/* Hallazgo = la Qualitron clasificó mal. En 1ra: piezas con fallas (o tono/muestreo MAL). En 2da las fallas son
+   lo esperado: hay hallazgo cuando aparecen piezas de 1ra. Rechazado cuenta siempre. */
+function hallazgo(r){ return esRech(r) || (es2da(r) ? con1ra(r) : sumDef(r) > 0 || r.ctlTono === 'MAL' || r.m1 === 'MAL' || r.m2 === 'MAL'); }
 
 /* =====================================================================
    Estado
@@ -688,6 +706,7 @@ function makeDemoRemote(){
         lote: String(10+Math.floor(rnd()*40)), clasificadora: CLAS[(Math.floor(hora/8)*2 + i) % CLAS.length], auxiliar: aux, cantidad:1,
         ctlTono: malTono ? 'MAL' : 'BIEN', m1: rnd()<.1 ? (rnd()<.3?'MAL':'BIEN') : '', m2:'', reclasificar: recl ? 'SI' : '',
         planar: rnd()<.6 ? 'MODIFICADO' : 'BIEN', calibre:'BIEN', obs:'', defectos, origen:'demo', creado: 0 };
+      if(calidad === '2da'){ regs[id].defectos = { [DEFECTOS[Math.floor(rnd()*8)]]: 4 }; regs[id].reclasificar = ''; regs[id].piezas1ra = rnd() < .15 ? 1 + Math.floor(rnd()*3) : 0; }
     }
     mem[fecha] = { fecha, regs, archivado:false, upd: base + (400-k)*864e5 };
   }
@@ -823,7 +842,7 @@ function renderView(){
    CARGA
    ===================================================================== */
 const FORM_PERSIST = ['linea','turno','producto','formato','terminacion','calidad','tono','lote','clasificadora','auxiliar'];
-function emptyControls(){ return { ctlTono:'', m1:'', m2:'', reclasificar:'', planar:'', calibre:'', obs:'', defectos:{}, cantidad:1 }; }
+function emptyControls(){ return { ctlTono:'', m1:'', m2:'', reclasificar:'', planar:'', calibre:'', obs:'', defectos:{}, cantidad:1, piezas1ra:'' }; }
 function initForm(){
   let saved = {}; try { saved = JSON.parse(lsGet('form','{}')) || {}; } catch(e){}
   S.form = Object.assign({ fecha: todayIso(), hora: new Date().getHours() }, emptyControls());
@@ -859,7 +878,7 @@ function buildCarga(){
   const bindInput = (id, key, ev) => $(id).addEventListener(ev||'input', () => { S.form[key] = $(id).value; onFormChange(key); });
   bindInput('fFecha','fecha','change'); bindInput('fHora','hora','change'); bindInput('fCantidad','cantidad');
   bindInput('fProducto','producto'); bindInput('fFormato','formato','change'); bindInput('fTono','tono'); bindInput('fLote','lote');
-  bindInput('fClasificadora','clasificadora'); bindInput('fAuxiliar','auxiliar'); bindInput('fObs','obs');
+  bindInput('fClasificadora','clasificadora'); bindInput('fAuxiliar','auxiliar'); bindInput('fObs','obs'); bindInput('fPiezas1ra','piezas1ra');
   $('fProducto').addEventListener('change', () => {
     const info = D.prodInfo[normKey(S.form.producto)];
     if(info){ if(info.formato && FORMATOS.includes(info.formato)) S.form.formato = info.formato; if(info.terminacion) S.form.terminacion = info.terminacion; fillForm(); }
@@ -883,7 +902,7 @@ function buildCarga(){
 }
 function onFormChange(key){
   // Lo que se repite de un pallet al siguiente queda recordado en el dispositivo (no mientras se edita uno viejo).
-  if(!S.editing && ['fecha','hora','cantidad','obs'].indexOf(key) === -1) persistForm();
+  if(!S.editing && ['fecha','hora','cantidad','obs','piezas1ra'].indexOf(key) === -1) persistForm();
   document.querySelectorAll('#viewCarga .field.invalid').forEach(f => f.classList.remove('invalid'));
   updateResumen();
 }
@@ -891,7 +910,7 @@ function fillForm(){
   const f = S.form;
   $('fFecha').value = f.fecha; $('fHora').value = String(f.hora); $('fCantidad').value = f.cantidad || 1;
   $('fProducto').value = f.producto||''; $('fFormato').value = f.formato||''; $('fTono').value = f.tono||''; $('fLote').value = f.lote||'';
-  $('fClasificadora').value = f.clasificadora||''; $('fAuxiliar').value = f.auxiliar||''; $('fObs').value = f.obs||'';
+  $('fClasificadora').value = f.clasificadora||''; $('fAuxiliar').value = f.auxiliar||''; $('fObs').value = f.obs||''; $('fPiezas1ra').value = f.piezas1ra == null ? '' : f.piezas1ra;
   syncChips(); syncRechazado(); renderDefGrid(); updateResumen();
 }
 function syncRechazado(){ const b = $('btnRechazado'); const on = esRech(S.form); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? '✕ RECHAZADO' : 'RECHAZADO'; }
@@ -902,8 +921,14 @@ function renderDefGrid(){
 }
 function updateResumen(){
   const r = S.form; const n = sumDef(r); const el = $('saveResumen');
+  $('boxPiezas1ra').classList.toggle('hidden', !es2da(r));
   const extra = []; if(r.ctlTono === 'MAL') extra.push('tono MAL'); if(r.m1 === 'MAL' || r.m2 === 'MAL') extra.push('muestreo MAL');
   if(esRech(r)){ el.className = 'resumen rech'; el.textContent = 'PALLET RECHAZADO (retenido)' + (n ? ' · ' + n + ' defecto' + (n>1?'s':'') : '') + (extra.length ? ' · ' + extra.join(' · ') : ''); }
+  else if(es2da(r)){
+    if(r.piezas1ra === '' || r.piezas1ra == null){ el.className = 'resumen'; el.textContent = 'Pallet de 2da: falta cuántas piezas de 1ra hay'; }
+    else if(con1ra(r)){ el.className = 'resumen hall'; el.textContent = 'Con hallazgo: ' + r.piezas1ra + ' pieza' + (Number(r.piezas1ra)>1?'s':'') + ' de 1ra'; }
+    else { el.className = 'resumen ok'; el.textContent = 'Bien clasificado (todo de 2da)'; }
+  }
   else if(n || extra.length){ el.className = 'resumen hall'; el.textContent = 'Con hallazgo: ' + (n ? n + ' defecto' + (n>1?'s':'') : '') + (n && extra.length ? ' · ' : '') + extra.join(' · '); }
   else { el.className = 'resumen ok'; el.textContent = 'Sin hallazgo (pallet OK)'; }
   $('btnGrabar').textContent = S.editing ? 'Guardar cambios' : 'Grabar';
@@ -913,6 +938,8 @@ async function grabar(){
   const need = [['fecha','fFecha'],['producto','fProducto'],['clasificadora','fClasificadora'],['auxiliar','fAuxiliar']];
   need.forEach(([k,id]) => { if(!String(f[k]||'').trim()){ faltan.push(k); $(id).closest('.field').classList.add('invalid'); } });
   if(!f.linea) faltan.push('línea'); if(!f.calidad) faltan.push('calidad');
+  const p1 = String(f.piezas1ra == null ? '' : f.piezas1ra).trim();
+  if(es2da(f) && p1 === '' && !S.editing){ faltan.push('piezas de 1ra (si no hay, poné 0)'); $('fPiezas1ra').closest('.field').classList.add('invalid'); }
   if(faltan.length){ toast('Falta completar: ' + faltan.join(', '), true); return; }
   const rec = {
     id: S.editing ? S.editing.id : uid(), fecha: f.fecha, hora: Number(f.hora), linea: String(f.linea), turno: f.turno||'',
@@ -921,6 +948,7 @@ async function grabar(){
     ctlTono: f.ctlTono||'', m1: f.m1||'', m2: f.m2||'', reclasificar: f.reclasificar||'', planar: f.planar||'', calibre: f.calibre||'',
     obs: String(f.obs||'').trim(), defectos: Object.assign({}, f.defectos), origen: 'app', creado: S.editing ? (S.editing.creado||Date.now()) : Date.now()
   };
+  if(es2da(f) && p1 !== '') rec.piezas1ra = Math.max(0, parseInt(p1,10)||0);
   delete rec.fecha; const fecha = f.fecha;
   $('btnGrabar').disabled = true;
   try {
@@ -967,8 +995,12 @@ function ctlTags(r){
 /* Todo lo que encontró el control, en etiquetas: controles con MAL y defectos con su cantidad. */
 function hallazgosHtml(r){
   const d = r.defectos||{};
-  const defs = Object.keys(d).map(k => '<span class="tag warn">' + esc(k) + (d[k] > 1 ? ' ×' + d[k] : '') + '</span>').join('');
-  return (hallazgo(r) ? '' : '<span class="tag ok">Sin hallazgo</span>') + ctlTags(r) + defs;
+  const defs = Object.keys(d).map(k => '<span class="tag ' + (es2da(r) ? 'gris' : 'warn') + '">' + esc(k) + (d[k] > 1 ? ' ×' + d[k] : '') + '</span>').join('');
+  return (hallazgo(r) ? '' : '<span class="tag ok">' + (es2da(r) ? 'Todo de 2da' : 'Sin hallazgo') + '</span>') + tag1ra(r) + ctlTags(r) + defs;
+}
+function tag1ra(r){
+  if(!con1ra(r)) return '';
+  const n = Number(r.piezas1ra)||0; return '<span class="tag warn">' + (n ? n + ' pieza' + (n>1?'s':'') + ' de 1ra' : 'Piezas de 1ra (sin fallas anotadas)') + '</span>';
 }
 function abrirFicha(fecha, id){
   const r = S.dias[fecha] && S.dias[fecha].regs[id]; if(!r) return;
@@ -982,8 +1014,8 @@ function abrirFicha(fecha, id){
     '<div>' + (esRech(r) ? '<span class="tag bad">RECHAZADO (retenido)</span>' : '') + (hallazgo(r) ? '<span class="tag warn">Con hallazgo</span>' : '<span class="tag ok">Sin hallazgo</span>') + '</div>' +
     '<div class="ficha-sec">Pallet</div><div class="ficha-grid">' + dato('Línea', r.linea) + dato('Turno', r.turno) + dato('Calidad', r.calidad) + dato('Formato', r.formato) + dato('Terminación', r.terminacion) + dato('Tono (código)', r.tono) + dato('Lote', r.lote) + dato('Cantidad de pallets', pallets(r)) + '</div>' +
     '<div class="ficha-sec">Personas</div><div class="ficha-grid">' + dato('Clasificadora', r.clasificadora) + dato('Auxiliar', r.auxiliar) + '</div>' +
-    '<div class="ficha-sec">Controles</div><div class="ficha-grid">' + ctl('Tono', r.ctlTono) + ctl('1er muestreo', r.m1) + ctl('2do muestreo', r.m2) + ctl('Planar', r.planar) + ctl('Calibre', r.calibre) + dato('Rechazado', esRech(r) ? 'SI' : 'NO') + '</div>' +
-    '<div class="ficha-sec">Defectos encontrados' + (ks.length ? ' (' + fmtN(sumDef(r)) + ')' : '') + '</div>' + (ks.length ? ks.map(k => '<div class="ficha-def"><span>' + esc(k) + '</span><b>' + fmtN(d[k]) + '</b></div>').join('') : '<div class="muted">Ninguno</div>') +
+    '<div class="ficha-sec">Controles</div><div class="ficha-grid">' + ctl('Tono', r.ctlTono) + ctl('1er muestreo', r.m1) + ctl('2do muestreo', r.m2) + ctl('Planar', r.planar) + ctl('Calibre', r.calibre) + dato('Rechazado', esRech(r) ? 'SI' : 'NO') + (es2da(r) ? dato('Piezas de 1ra encontradas', r.piezas1ra) : '') + '</div>' +
+    '<div class="ficha-sec">Defectos encontrados' + (es2da(r) ? ' — lo esperado en 2da' : '') + (ks.length ? ' (' + fmtN(sumDef(r)) + ')' : '') + '</div>' + (ks.length ? ks.map(k => '<div class="ficha-def"><span>' + esc(k) + '</span><b>' + fmtN(d[k]) + '</b></div>').join('') : '<div class="muted">Ninguno</div>') +
     '<div class="ficha-sec">Observación</div><div class="ficha-obs">' + (r.obs ? esc(r.obs) : '<span class="muted">Sin observaciones</span>') + '</div>' +
     '<div class="ficha-sec">Carga</div><div class="muted" style="font-size:13px">' + (r.origen === 'planilla' ? 'Importado de la planilla Excel' : r.origen === 'demo' ? 'Dato de demostración' : 'Cargado en la app' + (r.creado ? ' el ' + new Date(r.creado).toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short' }) : '')) + '</div>' +
     (botones ? '<div class="row" style="justify-content:flex-end; margin-top:18px;">' + botones + '</div>' : '');
@@ -1022,8 +1054,8 @@ function renderHoy(){
    ===================================================================== */
 function buildRegistros(){
   const t = todayIso(); $('rDesde').value = addDays(t, -6); $('rHasta').value = t;
-  fillSelect($('rLinea'), LINEAS, 'Todas');
-  ['rDesde','rHasta','rLinea','rAuxiliar','rClasificadora','rResultado'].forEach(id => $(id).addEventListener('change', () => { S.regLimit = 200; renderRegistros(); }));
+  fillSelect($('rLinea'), LINEAS, 'Todas'); fillSelect($('rCalidad'), CALIDADES, 'Todas');
+  ['rDesde','rHasta','rLinea','rCalidad','rAuxiliar','rClasificadora','rResultado'].forEach(id => $(id).addEventListener('change', () => { S.regLimit = 200; renderRegistros(); }));
   let tt; $('rTexto').addEventListener('input', () => { clearTimeout(tt); tt = setTimeout(() => { S.regLimit = 200; renderRegistros(); }, 250); });
   $('rMas').onclick = () => { S.regLimit += 300; renderRegistros(); };
   $('rDrill').onclick = e => {
@@ -1044,14 +1076,14 @@ function renderDrill(){
   const d = S.drill;
   $('rDrill').classList.toggle('hidden', !d); $('rFiltros').classList.toggle('hidden', !!d); $('rBuscarTit').classList.toggle('hidden', !!d);
   if(!d) return;
-  $('rDrill').innerHTML = '<div><b>' + esc(d.titulo) + '</b><div class="muted" style="font-size:12.5px">' + fmtFecha($('pDesde').value) + ' al ' + fmtFecha($('pHasta').value) + ' · con los filtros del Panel</div></div>' +
+  $('rDrill').innerHTML = '<div><b>' + esc(d.titulo) + '</b><div class="muted" style="font-size:12.5px">' + fmtFecha($('pDesde').value) + ' al ' + fmtFecha($('pHasta').value) + ' · ' + (S.pCal ? 'solo pallets de ' + S.pCal : 'pallets de 1ra y 2da') + ' · con los filtros del Panel</div></div>' +
     (d.seg ? '<div class="chips">' + [['','Toda la barra'],['hall','Con hallazgo'],['ok','Sin hallazgo']].map(([k,l]) => '<button type="button" data-res="'+k+'" class="'+(d.res === k ? 'active' : '')+'">'+l+'</button>').join('') + '</div>' : '') +
     '<div class="row"><button class="btn-ghost sm" data-d="volver">← Volver al Panel</button>' + (S.role === 'operador' ? '<button class="btn-ghost sm" data-d="todos">✕ Ver todos</button>' : '') + '</div>';
 }
 function filtrarRegistros(){
   if(S.drill) return panelRecords().filter(r => S.drill.test(r) && (!S.drill.res || (S.drill.res === 'hall') === hallazgo(r)));
-  const de = $('rDesde').value || '0000', ha = $('rHasta').value || '9999', li = $('rLinea').value, au = $('rAuxiliar').value, cl = $('rClasificadora').value, rs = $('rResultado').value, tx = normKey($('rTexto').value);
-  return D.all.filter(r => r.fecha >= de && r.fecha <= ha && (!li || r.linea === li) && (!au || r.auxiliar === au) && (!cl || r.clasificadora === cl) &&
+  const de = $('rDesde').value || '0000', ha = $('rHasta').value || '9999', li = $('rLinea').value, ca = $('rCalidad').value, au = $('rAuxiliar').value, cl = $('rClasificadora').value, rs = $('rResultado').value, tx = normKey($('rTexto').value);
+  return D.all.filter(r => r.fecha >= de && r.fecha <= ha && (!li || r.linea === li) && (!ca || r.calidad === ca) && (!au || r.auxiliar === au) && (!cl || r.clasificadora === cl) &&
     (!rs || (rs === 'hall' ? hallazgo(r) : rs === 'ok' ? !hallazgo(r) : esRech(r))) &&
     (!tx || normKey([r.producto, r.lote, r.obs, r.tono, defResumen(r)].join(' ')).includes(tx)));
 }
@@ -1072,9 +1104,11 @@ const charts = {};
 function buildPanel(){
   $('pRango').innerHTML = RANGOS.map(([k,l]) => '<button type="button" data-k="'+k+'">'+l+'</button>').join('');
   $('pRango').onclick = e => { const b = e.target.closest('button'); if(!b) return; setRango(b.dataset.k); renderPanel(); };
-  fillSelect($('pLinea'), LINEAS, 'Todas'); fillSelect($('pTurno'), TURNOS); fillSelect($('pCalidad'), CALIDADES, 'Todas');
+  fillSelect($('pLinea'), LINEAS, 'Todas'); fillSelect($('pTurno'), TURNOS);
+  S.pCal = lsGet('pcal', '1ra');
+  $('pCal').onclick = e => { const b = e.target.closest('button'); if(!b) return; S.pCal = b.dataset.c; lsSet('pcal', S.pCal); renderPanel(); };
   ['pDesde','pHasta'].forEach(id => $(id).addEventListener('change', () => { lsSet('rango',''); markRango(''); renderPanel(); }));
-  ['pLinea','pTurno','pCalidad','pAuxiliar','pClasificadora','pProducto'].forEach(id => $(id).addEventListener('change', renderPanel));
+  ['pLinea','pTurno','pAuxiliar','pClasificadora','pProducto'].forEach(id => $(id).addEventListener('change', renderPanel));
   $('pExport').onclick = () => exportXlsx(panelRecords(), 'controles_pallets_' + $('pDesde').value + '_a_' + $('pHasta').value);
   setRango(lsGet('rango','30') || '30');
 }
@@ -1084,15 +1118,18 @@ function setRango(k){
   $('pDesde').value = de; $('pHasta').value = t; lsSet('rango', k); markRango(k);
 }
 function markRango(k){ $('pRango').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.k === k)); }
-function panelRecords(){
+function panelRecords(ca){
+  if(ca == null) ca = S.pCal;
   const de = $('pDesde').value || '0000', ha = $('pHasta').value || '9999';
-  const li = $('pLinea').value, tu = $('pTurno').value, ca = $('pCalidad').value, au = $('pAuxiliar').value, cl = $('pClasificadora').value, pr = $('pProducto').value;
+  const li = $('pLinea').value, tu = $('pTurno').value, au = $('pAuxiliar').value, cl = $('pClasificadora').value, pr = $('pProducto').value;
   return D.all.filter(r => r.fecha >= de && r.fecha <= ha && (!li || r.linea === li) && (!tu || r.turno === tu) && (!ca || r.calidad === ca) && (!au || r.auxiliar === au) && (!cl || r.clasificadora === cl) && (!pr || r.producto === pr));
 }
 function agg(list, keyFn){
   const m = new Map();
-  list.forEach(r => { const k = keyFn(r); if(k == null || k === '') return; let a = m.get(k); if(!a){ a = { k, n:0, hall:0, def:0, rech:0, dias:new Set(), def1ra:0, n1ra:0 }; m.set(k, a); }
-    const p = pallets(r); a.n += p; if(hallazgo(r)) a.hall += p; if(esRech(r)) a.rech += p; a.def += sumDef(r); a.dias.add(r.fecha);
+  list.forEach(r => { const k = keyFn(r); if(k == null || k === '') return; let a = m.get(k); if(!a){ a = { k, n:0, hall:0, def:0, rech:0, dias:new Set(), def1ra:0, n1ra:0, n2da:0, mal2da:0 }; m.set(k, a); }
+    const p = pallets(r); a.n += p; if(hallazgo(r)) a.hall += p; if(esRech(r)) a.rech += p; a.dias.add(r.fecha);
+    // Los defectos de los pallets de 2da son lo esperado: no suman como error de clasificación.
+    if(es2da(r)){ a.n2da += p; if(con1ra(r)) a.mal2da += p; } else a.def += sumDef(r);
     if(r.calidad === '1ra'){ a.n1ra += p; if(sumDef(r) > 0) a.def1ra += p; } });
   return [...m.values()];
 }
@@ -1148,8 +1185,8 @@ function comboChart(id, labels, okData, hallData, pctData, opts){
   destroyChart(id); opts = opts || {};
   const horizontal = !!opts.horizontal;
   const ds = [
-    { type:'bar', label:'Sin hallazgo', data: okData, backgroundColor: C_OK, stack:'s', order:2 },
-    { type:'bar', label:'Con hallazgo', data: hallData, backgroundColor: C_HALL, stack:'s', order:2 }
+    { type:'bar', label: S.pCal === '2da' ? 'Todo de 2da (bien clasificado)' : 'Sin hallazgo', data: okData, backgroundColor: C_OK, stack:'s', order:2 },
+    { type:'bar', label: S.pCal === '2da' ? 'Con piezas de 1ra' : 'Con hallazgo', data: hallData, backgroundColor: C_HALL, stack:'s', order:2 }
   ];
   if(!horizontal) ds.push({ type:'line', label:'% con hallazgo', data: pctData, borderColor: C_LINE, backgroundColor: C_LINE, yAxisID:'y2', tension:.25, pointRadius: labels.length > 40 ? 0 : 2.5, order:1 });
   charts[id] = new Chart($(id), { data:{ labels, datasets: ds }, options:{
@@ -1169,21 +1206,30 @@ function renderPanel(){
   const de = $('pDesde').value, ha = $('pHasta').value;
   const tot = list.reduce((s,r) => s + pallets(r), 0);
   const hall = list.reduce((s,r) => s + (hallazgo(r) ? pallets(r) : 0), 0);
-  const defs = list.reduce((s,r) => s + sumDef(r), 0);
+  const no2 = list.filter(r => !es2da(r)); const tot1 = no2.reduce((s,r) => s + pallets(r), 0), hall1 = no2.reduce((s,r) => s + (hallazgo(r) ? pallets(r) : 0), 0);
+  const defs = no2.reduce((s,r) => s + sumDef(r), 0);
+  const resumenCal = ca => { const l = panelRecords(ca); const t = l.reduce((s,r) => s + pallets(r), 0), h = l.reduce((s,r) => s + (hallazgo(r) ? pallets(r) : 0), 0); return { t, h }; };
+  $('pCal').innerHTML = [['1ra','Pallets de 1ra','con piezas falladas u otro hallazgo'],['2da','Pallets de 2da','con piezas de 1ra'],['','1ra y 2da juntas','con hallazgo']].map(([c,l,q]) => { const x = resumenCal(c);
+    return '<button type="button" data-c="'+c+'" class="'+(S.pCal === c ? 'active' : '')+'" aria-pressed="'+(S.pCal === c)+'"><b>'+l+'</b><span>'+fmtN(x.t)+' controlados · <i>'+fmtN(x.h)+' ('+fmtPct(pct(x.h,x.t))+')</i> '+q+'</span></button>'; }).join('');
   const rech = list.reduce((s,r) => s + (esRech(r) ? pallets(r) : 0), 0);
   const l1 = list.filter(r => r.calidad === '1ra'); const n1 = l1.reduce((s,r)=>s+pallets(r),0); const d1 = l1.reduce((s,r)=>s+(sumDef(r)>0?pallets(r):0),0);
   const dias = new Set(list.map(r => r.fecha)).size;
   const horas = new Set(list.map(r => r.fecha + '|' + r.hora)).size;
   const auxs = new Set(list.map(r => r.auxiliar)).size;
   const kpi = (v,l,s,c) => '<div class="kpi-card '+(c||'')+'"><div class="v">'+v+'</div><div class="l">'+l+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>';
-  $('pKpis').innerHTML =
+  $('pKpis').innerHTML = S.pCal === '2da' ?
+    kpi(fmtN(tot), 'Pallets de 2da controlados', dias + ' día' + (dias===1?'':'s') + ' con control · ' + auxs + ' auxiliar' + (auxs===1?'':'es'), 'accent') +
+    kpi(fmtPct(pct(hall,tot)), 'Con hallazgo (piezas de 1ra)', fmtN(hall) + ' pallets', 'warn') +
+    kpi(fmtPct(pct(tot-hall,tot)), 'Todo de 2da (bien clasificados)', fmtN(tot-hall) + ' pallets', 'good') +
+    kpi(fmtN(list.reduce((s,r) => s + (Number(r.piezas1ra)||0), 0)), 'Piezas de 1ra encontradas', 'de los controles que lo tienen cargado')
+    :
     kpi(fmtN(tot), 'Pallets controlados', dias + ' día' + (dias===1?'':'s') + ' con control · ' + auxs + ' auxiliar' + (auxs===1?'':'es'), 'accent') +
     kpi(dias ? fmt1(tot/dias) : '—', 'Promedio por día', horas ? fmt1(tot/horas) + ' por hora con control' : '') +
     kpi(fmtPct(pct(hall,tot)), 'Con hallazgo', fmtN(hall) + ' pallets', 'warn') +
     kpi(fmtPct(pct(tot-hall,tot)), 'Sin hallazgo (OK)', fmtN(tot-hall) + ' pallets', 'good') +
     kpi(fmtPct(pct(d1,n1)), 'Pallets de 1ra con defectos', fmtN(d1) + ' de ' + fmtN(n1) + ' de 1ra', d1 ? 'bad' : '') +
-    kpi(tot ? fmt1(100*defs/tot) : '—', 'Defectos cada 100 pallets', fmtN(defs) + ' piezas con defecto') +
-    kpi(hall ? fmt1(defs/hall) : '—', 'Defectos por pallet con hallazgo', 'qué tan grave es cada hallazgo') +
+    kpi(tot1 ? fmt1(100*defs/tot1) : '—', 'Defectos cada 100 pallets', fmtN(defs) + ' piezas con defecto' + (S.pCal ? '' : ' · solo 1ra')) +
+    kpi(hall1 ? fmt1(defs/hall1) : '—', 'Defectos por pallet con hallazgo', 'qué tan grave es cada hallazgo' + (S.pCal ? '' : ' · solo 1ra')) +
     kpi(fmtN(rech), 'Pallets rechazados (retenidos)', fmtPct(pct(rech,tot)) + ' de los controlados', rech ? 'bad' : '');
 
   // --- En el tiempo: agrupa por día, semana o mes según el largo del período
@@ -1193,7 +1239,7 @@ function renderPanel(){
   const byT = new Map(agg(list, keyT).map(a => [a.k, a]));
   const keysT = []; if(gran === 'dia'){ for(let f = de; f <= ha; f = addDays(f,1)) keysT.push(f); } else { const s = new Set(); for(let f = de; f <= ha; f = addDays(f,1)) s.add(gran === 'mes' ? f.slice(0,7) : semanaDe(f)); keysT.push(...s); }
   const labT = keysT.map(k => gran === 'dia' ? fmtFechaCorta(k) : gran === 'mes' ? k.slice(5,7) + '/' + k.slice(2,4) : 'sem ' + fmtFechaCorta(k));
-  $('hintTiempo').textContent = 'Por ' + (gran === 'dia' ? 'día' : gran) + ' · barras: pallets con y sin hallazgo · línea: % con hallazgo';
+  $('hintTiempo').textContent = 'Por ' + (gran === 'dia' ? 'día' : gran) + (S.pCal === '2da' ? ' · amarillo: pallets de 2da con piezas de 1ra' : S.pCal === '1ra' ? ' · amarillo: pallets de 1ra con piezas falladas u otro hallazgo' : ' · barras: pallets con y sin hallazgo') + ' · línea: % con hallazgo';
   comboChart('chTiempo', labT, keysT.map(k => byT.get(k) ? byT.get(k).n - byT.get(k).hall : 0), keysT.map(k => byT.get(k) ? byT.get(k).hall : 0), keysT.map(k => byT.get(k) ? pct(byT.get(k).hall, byT.get(k).n) : null));
   const titT = i => gran === 'dia' ? 'Día ' + fmtFecha(keysT[i]) : gran === 'mes' ? 'Mes ' + labT[i] : 'Semana del ' + fmtFecha(keysT[i]);
   drills.chTiempo = { seg:true, tit: titT, test: i => r => keyT(r) === keysT[i] };
@@ -1232,12 +1278,15 @@ function renderPanel(){
   drills.chLinea = { seg:true, tit: i => 'Línea ' + lineas[i], test: i => r => r.linea === lineas[i] };
 
   // --- Pareto
-  const dm = new Map(); list.forEach(r => { const d = r.defectos||{}; for(const k in d) dm.set(k, (dm.get(k)||0) + (Number(d[k])||0)); });
+  // 1ra: fallas que la máquina dejó pasar. 2da: por qué el pallet es de 2da (en gris). Con las dos juntas, solo las de 1ra.
+  const parOk = r => S.pCal === '2da' || !es2da(r);
+  $('hintPareto').textContent = (S.pCal === '2da' ? 'Fallas por las que el pallet es de 2da (lo esperado)' : 'Piezas con cada defecto' + (S.pCal ? '' : ' en pallets de 1ra')) + ' · línea: % acumulado';
+  const dm = new Map(); list.filter(parOk).forEach(r => { const d = r.defectos||{}; for(const k in d) dm.set(k, (dm.get(k)||0) + (Number(d[k])||0)); });
   const par = [...dm.entries()].sort((a,b) => b[1]-a[1]).slice(0, 15); const tp = [...dm.values()].reduce((a,b)=>a+b,0); let acc = 0;
-  drills.chPareto = { tit: i => 'Defecto: ' + par[i][0], test: i => r => Number((r.defectos||{})[par[i][0]]) > 0 };
+  drills.chPareto = { tit: i => 'Defecto: ' + par[i][0], test: i => r => parOk(r) && Number((r.defectos||{})[par[i][0]]) > 0 };
   destroyChart('chPareto');
   charts.chPareto = new Chart($('chPareto'), { data:{ labels: par.map(p => p[0]), datasets:[
-    { type:'bar', label:'Piezas', data: par.map(p => p[1]), backgroundColor: C_HALL, order:2 },
+    { type:'bar', label:'Piezas', data: par.map(p => p[1]), backgroundColor: S.pCal === '2da' ? C_BAR : C_HALL, order:2 },
     { type:'line', label:'% acumulado', data: par.map(p => (acc += p[1], tp ? 100*acc/tp : 0)), borderColor: C_LINE, backgroundColor: C_LINE, yAxisID:'y2', pointRadius:2.5, order:1 } ] },
     options:{ responsive:true, maintainAspectRatio:false, layout:{ padding:{ top:16 } }, plugins:{ legend:{ position:'bottom', labels:{ boxWidth:12 } } },
       scales:{ x:{ ticks:{ maxRotation:60, minRotation:35, autoSkip:false, font:{ size:10.5 } } }, y:{ beginAtZero:true }, y2:{ position:'right', min:0, max:100, grid:{ drawOnChartArea:false }, ticks:{ callback: v => v + '%' } } } } });
@@ -1257,11 +1306,12 @@ function renderPanel(){
     options:{ responsive:true, maintainAspectRatio:false, indexAxis:'y', layout:{ padding:{ right:78 } }, plugins:{ legend:{ display:false }, totales:{ fmt: (v, i) => fmtPct(v) + ' (' + fmtN(ctlRows[i][1]) + ')' }, tooltip:{ callbacks:{ label: it => fmtPct(it.raw) + ' (' + fmtN(ctlRows[it.dataIndex][1]) + ' pallets)' } } }, scales:{ x:{ beginAtZero:true, ticks:{ callback: v => v + '%' } } } } });
 
   // --- Tabla de auxiliares
+  const c100 = a => a.n > a.n2da ? fmt1(100*a.def/(a.n - a.n2da)) : '—';
   const pHall = pct(hall, tot);
   const maxRate = Math.max(1, ...ax.map(a => pct(a.hall, a.n)));
   $('pTablaAux').innerHTML = ax.length ? '<table class="tbl"><thead><tr><th>Auxiliar</th><th class="n">Controles</th><th class="n">Días</th><th class="n">Prom. por día</th><th class="n">% con hallazgo</th><th class="n">vs. promedio</th><th class="n">Defectos c/100</th><th class="n">Rechaz.</th><th class="n">% sin hallazgo</th></tr></thead><tbody>' +
     ax.map(a => { const r = pct(a.hall, a.n); const dlt = r - pHall;
-      return '<tr><td>'+esc(a.k)+'</td><td class="n">'+fmtN(a.n)+'</td><td class="n">'+a.dias.size+'</td><td class="n">'+fmt1(a.n/a.dias.size)+'</td><td class="n"><div class="bar-cell"><i style="width:'+(60*r/maxRate)+'px"></i>'+fmtPct(r)+'</div></td><td class="n '+(dlt > 0 ? 'delta-up' : 'delta-down')+'">'+(dlt>0?'+':'')+fmt1(dlt)+' pts</td><td class="n">'+fmt1(100*a.def/a.n)+'</td><td class="n">'+fmtN(a.rech)+'</td><td class="n">'+fmtPct(100-r)+'</td></tr>'; }).join('') +
+      return '<tr><td>'+esc(a.k)+'</td><td class="n">'+fmtN(a.n)+'</td><td class="n">'+a.dias.size+'</td><td class="n">'+fmt1(a.n/a.dias.size)+'</td><td class="n"><div class="bar-cell"><i style="width:'+(60*r/maxRate)+'px"></i>'+fmtPct(r)+'</div></td><td class="n '+(dlt > 0 ? 'delta-up' : 'delta-down')+'">'+(dlt>0?'+':'')+fmt1(dlt)+' pts</td><td class="n">'+c100(a)+'</td><td class="n">'+fmtN(a.rech)+'</td><td class="n">'+fmtPct(100-r)+'</td></tr>'; }).join('') +
     '</tbody></table><p class="muted" style="margin:10px 2px 0; font-size:12px">"vs. promedio" compara el % con hallazgo de cada auxiliar con el del período ('+fmtPct(pHall)+'). Muy por debajo puede querer decir controles más rápidos o en líneas que andan mejor: conviene mirarlo junto con la línea y la hora.</p>'
     : '<p class="muted" style="margin:0">Sin controles en el período.</p>';
 
@@ -1277,15 +1327,15 @@ function renderPanel(){
 
   // --- Tabla de clasificadoras
   const cxAll = agg(list, r => r.clasificadora).sort((a,b) => b.n - a.n);
-  $('pTablaClasif').innerHTML = cxAll.length ? '<table class="tbl"><thead><tr><th>Clasificadora</th><th class="n">Pallets controlados</th><th class="n">% con hallazgo</th><th class="n">Pallets 1ra con defectos</th><th class="n">Defectos c/100</th><th class="n">Rechaz.</th></tr></thead><tbody>' +
-    cxAll.map(a => '<tr><td>'+esc(a.k)+'</td><td class="n">'+fmtN(a.n)+'</td><td class="n">'+fmtPct(pct(a.hall,a.n))+'</td><td class="n">'+fmtN(a.def1ra)+' <span class="muted">('+fmtPct(pct(a.def1ra,a.n1ra))+')</span></td><td class="n">'+fmt1(100*a.def/a.n)+'</td><td class="n">'+fmtN(a.rech)+'</td></tr>').join('') + '</tbody></table>'
+  $('pTablaClasif').innerHTML = cxAll.length ? '<table class="tbl"><thead><tr><th>Clasificadora</th><th class="n">Pallets controlados</th><th class="n">% con hallazgo</th><th class="n">1ra con defectos</th><th class="n">2da con piezas de 1ra</th><th class="n">Defectos c/100</th><th class="n">Rechaz.</th></tr></thead><tbody>' +
+    cxAll.map(a => '<tr><td>'+esc(a.k)+'</td><td class="n">'+fmtN(a.n)+'</td><td class="n">'+fmtPct(pct(a.hall,a.n))+'</td><td class="n">'+(a.n1ra ? fmtN(a.def1ra)+' <span class="muted">('+fmtPct(pct(a.def1ra,a.n1ra))+')</span>' : '—')+'</td><td class="n">'+(a.n2da ? fmtN(a.mal2da)+' <span class="muted">('+fmtPct(pct(a.mal2da,a.n2da))+')</span>' : '—')+'</td><td class="n">'+c100(a)+'</td><td class="n">'+fmtN(a.rech)+'</td></tr>').join('') + '</tbody></table>'
     : '<p class="muted" style="margin:0">Sin controles en el período.</p>';
 
   // --- Productos
   const px = agg(list, r => r.producto).filter(a => a.n >= 5).sort((a,b) => pct(b.hall,b.n) - pct(a.hall,a.n) || b.n - a.n).slice(0, 15);
   $('pTablaProd').innerHTML = px.length ? '<table class="tbl"><thead><tr><th>Producto</th><th class="n">Controles</th><th class="n">% con hallazgo</th><th class="n">Defectos c/100</th><th>Defecto más frecuente</th></tr></thead><tbody>' +
-    px.map(a => { const dd = {}; list.forEach(r => { if(r.producto !== a.k) return; for(const k in (r.defectos||{})) dd[k] = (dd[k]||0) + r.defectos[k]; }); const top = Object.entries(dd).sort((x,y) => y[1]-x[1])[0];
-      return '<tr><td>'+esc(a.k)+'</td><td class="n">'+fmtN(a.n)+'</td><td class="n">'+fmtPct(pct(a.hall,a.n))+'</td><td class="n">'+fmt1(100*a.def/a.n)+'</td><td>'+(top ? esc(top[0]) + ' <span class="muted">('+top[1]+')</span>' : '—')+'</td></tr>'; }).join('') + '</tbody></table>'
+    px.map(a => { const dd = {}; list.forEach(r => { if(r.producto !== a.k || !parOk(r)) return; for(const k in (r.defectos||{})) dd[k] = (dd[k]||0) + r.defectos[k]; }); const top = Object.entries(dd).sort((x,y) => y[1]-x[1])[0];
+      return '<tr><td>'+esc(a.k)+'</td><td class="n">'+fmtN(a.n)+'</td><td class="n">'+fmtPct(pct(a.hall,a.n))+'</td><td class="n">'+c100(a)+'</td><td>'+(top ? esc(top[0]) + ' <span class="muted">('+top[1]+')</span>' : '—')+'</td></tr>'; }).join('') + '</tbody></table>'
     : '<p class="muted" style="margin:0">Ningún producto con 5 controles o más en el período.</p>';
 }
 function semanaDe(iso){ const [y,m,d] = iso.split('-').map(Number); const dt = new Date(y, m-1, d); const dow = (dt.getDay() + 6) % 7; return isoDate(new Date(y, m-1, d - dow)); }
@@ -1305,9 +1355,10 @@ function exportXlsx(list, nombre){
   const rows = list.slice().sort((a,b) => a.fecha === b.fecha ? horaOrd(a.hora) - horaOrd(b.hora) : (a.fecha < b.fecha ? -1 : 1)).map(r => {
     const d = r.defectos || {}; const tot = sumDef(r);
     return [null, pallets(r), num(r.linea), r.terminacion||'', r.producto||'', r.formato||'', r.calidad||'', num(r.tono), num(r.lote), r.clasificadora||'', r.turno||'', r.auxiliar||'', Number(r.hora),
-      r.ctlTono||'', r.m1||'', r.m2||'', esRech(r) ? 'SI' : (r.reclasificar||''), r.planar||'', r.calibre||'', r.obs||'', tot || ''].concat(cols.map(c => d[c.key] || ''));
+      r.ctlTono||'', r.m1||'', r.m2||'', esRech(r) ? 'SI' : (r.reclasificar||''), r.planar||'', r.calibre||'', r.obs||'', tot || ''].concat(cols.map(c => d[c.key] || ''), [r.piezas1ra == null ? '' : r.piezas1ra]);
   });
-  const aoa = [COLS_BASE.concat(cols.map(c => c.label))].concat(rows);
+  // Al final, para no correr las columnas de la planilla.
+  const aoa = [COLS_BASE.concat(cols.map(c => c.label), ['PIEZAS DE 1RA'])].concat(rows);
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   const sorted = list.slice().sort((a,b) => a.fecha === b.fecha ? horaOrd(a.hora) - horaOrd(b.hora) : (a.fecha < b.fecha ? -1 : 1));
   sorted.forEach((r, i) => { const [y,m,d] = r.fecha.split('-').map(Number); ws[XLSX.utils.encode_cell({ r:i+1, c:0 })] = { t:'n', v:(Date.UTC(y,m-1,d) - Date.UTC(1899,11,30)) / 864e5, z:'dd/mm/yyyy' }; });
@@ -1322,7 +1373,7 @@ function num(v){ const s = String(v==null?'':v).trim(); return s !== '' && /^-?\
    ===================================================================== */
 const MAP_FIJO = { 'FECHA':'fecha','CANTIDAD':'cantidad','LINEA':'linea','TERMINACION':'terminacion','PRODUCTO':'producto','FORMATO':'formato','CALIDAD':'calidad','LOTE':'lote',
   'CLASIFICADORA':'clasificadora','TURNO':'turno','AUXILIAR':'auxiliar','HORA':'hora','1ER MUESTREO':'m1','2DO MUESTREO':'m2','RECLASIFICAR':'reclasificar',
-  'VALORES DE PLANAR':'planar','VALORES DE CALIBRE':'calibre','OBSERVACION':'obs','OBSERVACIONES':'obs','DEFECTOS':'defCol' };
+  'VALORES DE PLANAR':'planar','VALORES DE CALIBRE':'calibre','OBSERVACION':'obs','OBSERVACIONES':'obs','DEFECTOS':'defCol','PIEZAS DE 1RA':'piezas1ra' };
 function excelSerialToIso(v){ const d = new Date(Math.round((v - 25569) * 864e5)); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth()+1) + '-' + pad(d.getUTCDate()); }
 function parseFecha(v){
   if(v == null || v === '') return null;
@@ -1420,6 +1471,8 @@ function rowsToRecords(parsed, desde){
       obs: String(r.obs==null?'':r.obs).trim(), defectos: r.defectos, origen:'planilla'
     };
     if(r.defCol != null){ const n = Number(r.defCol); if(!isNaN(n) && n > 0 && !sumDef(rec)) rec.defectos['Sin detalle'] = Math.round(n); else if(isNaN(n) && String(r.defCol).trim()) rec.obs = (rec.obs ? rec.obs + ' · ' : '') + String(r.defCol).trim(); }
+    // Solo si viene el dato: así no cambian los ids de lo ya importado.
+    if(r.piezas1ra != null && !isNaN(Number(r.piezas1ra)) && es2da(rec)) rec.piezas1ra = Number(r.piezas1ra);
     const firma = fecha + '|' + JSON.stringify(rec);
     ocurr[firma] = (ocurr[firma]||0) + 1;
     rec.id = 'p' + cyrb53(firma) + '_' + ocurr[firma];
